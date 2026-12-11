@@ -21,7 +21,8 @@ pub fn header(origin: u8, version: u32) -> [u8; HEADER] {
     [UPDATE, origin, a, b, c, d]
 }
 
-#[allow(clippy::manual_range_contains, reason = "Keep the checks explicit for Aeneas extraction")]
+// Aeneas extracts the explicit scalar comparisons directly.
+#[allow(clippy::manual_range_contains)]
 pub fn decode(bytes: &[u8]) -> Option<Snapshot<'_>> {
     if bytes.len() < HEADER || bytes.len() > MAX_FRAME_LEN {
         return None;
@@ -46,7 +47,8 @@ pub fn is_newer(current: Option<u32>, incoming: u32) -> bool {
 
 /// Decide the next snapshot and the single broadcast request directly from
 /// the bytes received by the runtime. The accepted frame is already canonical.
-#[allow(clippy::question_mark, reason = "Keep the option match explicit for Aeneas extraction")]
+// Keep the option match explicit for Aeneas extraction.
+#[allow(clippy::question_mark)]
 pub fn handle_frame(current: Option<u32>, bytes: &[u8]) -> Option<Accepted<'_>> {
     let Some(snapshot) = decode(bytes) else {
         return None;
