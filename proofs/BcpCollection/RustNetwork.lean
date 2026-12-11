@@ -22,7 +22,7 @@ def rustView (current : Rated) (options : List Rated) : Result Candidate := do
 theorem rust_scan_correct (current : Rated) (options : List Rated) :
     rustView current options = .ok (scan (view current) (options.map view)) := by
   induction options generalizing current with
-  | nil => rfl
+  | nil => simp [rustView, rustScan, scan, Pure.pure]
   | cons head tail ih =>
     cases decision : improves current.2.val head.2.val <;>
       simpa [rustView, rustScan, rust_improves_correct, scan, better, view, decision] using
@@ -33,9 +33,9 @@ theorem rust_eligible_maximum (options : List Rated) (chosen : Rated)
     0 ≤ chosen.2.val ∧ ∀ candidate ∈ options, candidate.2.val ≤ chosen.2.val := by
   have exactView : Result.ok (view chosen) = .ok (scan (view (0, 0#i64)) (options.map view)) := by
     simpa [rustView, run, Pure.pure] using rust_scan_correct (0, 0#i64) options
-  have matches := Result.ok_injective exactView
+  have sameView := Result.ok_injective exactView
   have bounds := scan_bounds (view (0, 0#i64)) (options.map view)
-  rw [← matches] at bounds
+  rw [← sameView] at bounds
   refine ⟨by simpa [view] using bounds.1, ?_⟩
   intro candidate listed
   exact bounds.2 (view candidate) (List.mem_map_of_mem _ listed)
@@ -46,9 +46,9 @@ theorem rust_waits_iff_no_positive (options : List Rated) (chosen : Rated)
   have exactView : Result.ok (view chosen) = .ok (scan wait (options.map view)) := by
     have start : view (0, 0#i64) = wait := rfl
     simpa [rustView, run, Pure.pure, start] using rust_scan_correct (0, 0#i64) options
-  have matches := Result.ok_injective exactView
+  have sameView := Result.ok_injective exactView
   have waiting := positive_choice_exists_iff (options.map view)
-  rw [← matches] at waiting
+  rw [← sameView] at waiting
   constructor
   · intro positive
     obtain ⟨candidate, listed, hasScore⟩ := waiting.mp positive
@@ -90,7 +90,7 @@ inductive RustReach : Ledger → Prop
 
 theorem rust_modeled_flow_conserved {state : Ledger} (history : RustReach state) : conserved state := by
   induction history with
-  | start => decide
+  | start => simp [conserved, initial]
   | injection _ ih => exact move_preserves_conservation (.injection _) ih
   | send _ _ _ queued _ _ ih => exact move_preserves_conservation (.send _ queued) ih
   | accepted _ pending ih => exact move_preserves_conservation (.accepted _ pending) ih
