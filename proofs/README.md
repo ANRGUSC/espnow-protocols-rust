@@ -21,6 +21,8 @@ See the [Echo proof targets, assumptions, and run commands](Echo/README.md) for 
 
 The [two-phase commit milestone](TwoPhaseCommit/README.md) covers one transaction with C as coordinator and P, Q, and R as participants.
 
+The [Hello milestone](Hello/README.md) covers packet framing, one-shot timer schedules, and authentic report provenance.
+
 For each protocol verification milestone, record wall-clock time for target selection, Rust preparation and extraction, local Lean correspondence, global proofs, simulator regressions, and CI validation. Distinguish overlapping work, runner time, and environment disruptions. Use the same phases when comparing examples.
 
 ## Network model and extraction

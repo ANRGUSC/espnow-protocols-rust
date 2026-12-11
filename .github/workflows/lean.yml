@@ -167,6 +167,33 @@ jobs:
           fi
           grep -F 'Rust commit rule differs from the Lean specification' "$RUNNER_TEMP/commit-proof-control.log"
 
+      - name: Check that a non-A broadcaster breaks the Hello proof
+        if: matrix.protocol == 'hello'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path('protocols/hello/src/transition.rs')
+          original = source.read_text()
+          guard = 'if id == BROADCASTER && token == SEND {'
+          if original.count(guard) != 1:
+              raise SystemExit('Could not locate the Hello broadcaster guard')
+          source.write_text(original.replace(guard, 'if token == SEND {'))
+          PY
+          if cargo test --locked -p hello only_a_broadcasts_on_the_send_timer > "$RUNNER_TEMP/hello-test-control.log" 2>&1; then
+            echo 'The wrong-broadcaster mutant unexpectedly passed' >&2
+            exit 1
+          fi
+          grep -F 'test only_a_broadcasts_on_the_send_timer ... FAILED' "$RUNNER_TEMP/hello-test-control.log"
+          bash scripts/verify-protocol hello --extract-only
+          if (cd proofs && lake build Hello) > "$RUNNER_TEMP/hello-proof-control.log" 2>&1; then
+            echo 'The wrong-broadcaster mutant unexpectedly passed the Lean proof' >&2
+            exit 1
+          fi
+          grep -F 'Rust Hello timer differs from the Lean specification' "$RUNNER_TEMP/hello-proof-control.log"
+
   result:
     name: Lean verification result
     if: always()
