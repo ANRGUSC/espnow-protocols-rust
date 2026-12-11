@@ -62,7 +62,8 @@ theorem rust_learn_correct (w : World) (node sender : U8) (packet : Packet)
   let install := allows node.val packet.destination.val
     ((w.route node.val packet.destination.val).map Route.rank) (packet.advertisement sender).route.rank
   let updated := w.write node.val packet.destination.val (packet.advertisement sender).route
-  change (if install then pure updated else pure w) = .ok (if install then updated else w)
+  change (if install then Result.ok updated else Result.ok w) =
+    Result.ok (if install then updated else w)
   cases install <;> rfl
 
 structure Accepted (w : World) (node sender : U8) (packet : Packet) where
