@@ -2,10 +2,9 @@
 
 use protocol_api::{Action, Event, NodeId, NodeSet, Protocol};
 
-const START: u8 = 0;
-const EXPLORE: u8 = 1;
-const ECHO: u8 = 2;
-const REJECT: u8 = 3;
+mod core;
+
+use self::core::{Reception, START};
 
 pub struct Echo {
     id: NodeId,
@@ -53,19 +52,19 @@ impl Echo {
         for to in self.awaiting.iter() {
             emit(Action::Unicast {
                 to,
-                bytes: &[EXPLORE, 0],
+                bytes: &core::explore_frame(),
             });
         }
         self.finish_if_ready(emit);
     }
 
     fn finish_if_ready(&mut self, emit: &mut dyn FnMut(Action<'_>)) {
-        if self.awaiting.is_empty() && !self.complete {
+        if core::finishes(self.awaiting.is_empty(), self.complete) {
             self.complete = true;
             if let Some(to) = self.parent {
                 emit(Action::Unicast {
                     to,
-                    bytes: &[ECHO, self.id.byte()],
+                    bytes: &core::echo_frame(self.id.byte()),
                 });
             } else {
                 emit(Action::Report(format_args!("echo complete")));
@@ -83,26 +82,37 @@ impl Protocol for Echo {
                     id: START,
                 });
             }
-            Event::Timer(START) if self.id == NodeId::A && !self.joined => self.join(None, emit),
-            Event::Receive { from, bytes } if self.neighbors.contains(from) => match bytes {
-                [EXPLORE, 0] if !self.joined && self.id != NodeId::A => {
+            Event::Timer(timer) if core::starts(self.id.byte(), self.joined, timer) => {
+                self.join(None, emit);
+            }
+            Event::Receive { from, bytes } => match core::receive(
+                self.id.byte(),
+                self.joined,
+                self.parent == Some(from),
+                self.neighbors.contains(from),
+                self.awaiting.contains(from),
+                from.byte(),
+                bytes,
+            ) {
+                Reception::Join => {
                     self.join(Some(from), emit);
                 }
-                [EXPLORE, 0] if self.parent != Some(from) => {
+                Reception::Reject => {
                     emit(Action::Unicast {
                         to: from,
-                        bytes: &[REJECT, self.id.byte()],
+                        bytes: &core::reject_frame(self.id.byte()),
                     });
                 }
-                [kind @ (ECHO | REJECT), sender]
-                    if *sender == from.byte() && self.awaiting.remove(from) =>
-                {
-                    if *kind == ECHO {
-                        self.children.insert(from);
-                    }
+                Reception::AcceptEcho => {
+                    self.awaiting.remove(from);
+                    self.children.insert(from);
                     self.finish_if_ready(emit);
                 }
-                _ => {}
+                Reception::AcceptReject => {
+                    self.awaiting.remove(from);
+                    self.finish_if_ready(emit);
+                }
+                Reception::Ignore => {}
             },
             _ => {}
         }
