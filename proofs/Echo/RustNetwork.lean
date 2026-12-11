@@ -1,4 +1,4 @@
-import Echo.Execution
+import Echo.Delivery
 import Echo.RustTrace
 
 open Aeneas Aeneas.Std
@@ -39,8 +39,9 @@ theorem rust_snapshot_correct (log : RustLog) (time : Nat) (id : U8) :
     log.snapshot time id =
       .ok (Trace.perform {id := id.val, neighbors := log.neighbors id.val}
         (Causal.inbox (log.model.events.take time) id.val)) := by
-  simp only [RustLog.snapshot, rust_replay_correct _ _ _ rfl, rust_inbox_correct, RustLog.model,
-    List.take_map]
+  unfold RustLog.snapshot
+  rw [rust_replay_correct _ _ _ (by rfl), rust_inbox_correct]
+  simp [RustLog.model]
 
 /-- Each delivery refers to an earlier Rust-linked send with the same sender,
 recipient and bytes. Multiple deliveries can refer to one send. -/
@@ -120,5 +121,13 @@ theorem rust_network_delivery_completes (log : RustLog) (authentic : log.Authent
     (reachable : Network.Reachable log.run.edge log.run.root node) :
     log.run.joined node ∧ log.run.complete node :=
   Network.delivery_closed_completes_component (rust_log_valid log authentic) delivery reachable
+
+theorem rust_network_serviced_completes (log : RustLog) (authentic : log.Authentic)
+    (serviced : Delivery.Serviced log.model) {node : Node}
+    (reachable : Network.Reachable log.run.edge log.run.root node) :
+    log.run.joined node ∧ log.run.complete node :=
+  rust_network_delivery_completes log authentic
+    (Delivery.serviced_delivery_closed log.model (rust_authentic_refines log authentic) serviced)
+    reachable
 
 end Echo

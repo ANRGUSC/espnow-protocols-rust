@@ -25,7 +25,7 @@ theorem rust_step_correct (s : State) (id : U8) (input : RustInput) (id_eq : id.
   | receive peer bytes => exact rust_reception_step_correct s id peer bytes id_eq
   | timer token =>
     simp [rustStep, RustInput.model, Trace.step, timer, rust_starts_correct, id_eq,
-      Bind.bind, Pure.pure]
+      bind_ok, Pure.pure]
 
 def rustReplay (s : State) (id : U8) : List RustInput → Result (State × List Action)
   | [] => .ok (s, [])
@@ -42,7 +42,7 @@ theorem rust_replay_correct (s : State) (id : U8) (inputs : List RustInput) (id_
     have next_id : id.val = (Trace.step s input.model).1.id := by
       rw [Trace.step_id, id_eq]
     simp [rustReplay, rust_step_correct s id input id_eq,
-      ih (Trace.step s input.model).1 next_id, Trace.perform, Bind.bind, Pure.pure]
+      ih (Trace.step s input.model).1 next_id, Trace.perform, bind_ok, Pure.pure]
 
 theorem rust_replay_terminal_at_most_once (s : State) (id : U8) (inputs : List RustInput)
     (id_eq : id.val = s.id) :

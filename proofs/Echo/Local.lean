@@ -50,13 +50,16 @@ theorem rust_finishes_correct (empty done : Bool) :
   cases empty <;> cases done <;> rfl
 
 theorem rust_explore_frame_exact :
-    (do let bytes ← Generated.core_1.explore_frame; pure (bytes.val.map (·.val))) = .ok [1, 0] := rfl
+    (do let bytes ← Generated.core_1.explore_frame; pure (bytes.val.map (·.val))) = .ok [1, 0] := by
+  simp [Generated.core_1.explore_frame, bind_ok, Pure.pure, Array.make_val]
 
 theorem rust_echo_frame_exact (id : U8) :
-    (do let bytes ← Generated.core_1.echo_frame id; pure (bytes.val.map (·.val))) = .ok [2, id.val] := rfl
+    (do let bytes ← Generated.core_1.echo_frame id; pure (bytes.val.map (·.val))) = .ok [2, id.val] := by
+  simp [Generated.core_1.echo_frame, bind_ok, Pure.pure, Array.make_val]
 
 theorem rust_reject_frame_exact (id : U8) :
-    (do let bytes ← Generated.core_1.reject_frame id; pure (bytes.val.map (·.val))) = .ok [3, id.val] := rfl
+    (do let bytes ← Generated.core_1.reject_frame id; pure (bytes.val.map (·.val))) = .ok [3, id.val] := by
+  simp [Generated.core_1.reject_frame, bind_ok, Pure.pure, Array.make_val]
 
 def rustReception (s : State) (id peer : U8) (bytes : Slice U8) : Result (State × List Action) := do
   let decision ← Generated.core_1.receive id s.joined (s.parent == some peer.val)
