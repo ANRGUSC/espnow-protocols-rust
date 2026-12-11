@@ -18,7 +18,9 @@ private def modelAccepted (x : Generated.wire.Accepted) : Wire.Snapshot × List 
 theorem rust_newer_correct (current : Option U32) (incoming : U32) :
     Generated.wire.is_newer current incoming =
       .ok (decide (Wire.newer (current.map modelVersion) (modelVersion incoming))) := by
-  cases current <;> rfl
+  cases current <;> first
+    | rfl
+    | fail "Rust version gate differs from the Lean specification"
 
 @[simp] private theorem modelByte_toNat (x : U8) : (modelByte x).toNat = x.val := rfl
 

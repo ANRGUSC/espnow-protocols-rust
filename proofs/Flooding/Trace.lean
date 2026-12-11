@@ -54,7 +54,7 @@ theorem rust_trace_correct (version : Nat) (state : FrameNetwork n) (events : Li
       .ok (finish advance state.toModel (events.map FrameEvent.toModel),
         senders advance version state.toModel (events.map FrameEvent.toModel)) := by
   induction events generalizing state with
-  | nil => rfl
+  | nil => simp [rustTrace, finish, senders, Bind.bind, Pure.pure]
   | cons event rest ih =>
     let result := Wire.applyFrame (state event.node) (modelBytes event.frame)
     let updated := replaceNode state event.node result.1
@@ -64,7 +64,7 @@ theorem rust_trace_correct (version : Nat) (state : FrameNetwork n) (events : Li
         event.toModel.input).2 := congrArg Prod.snd
       (Wire.frame_refines_advance (state event.node) (modelBytes event.frame))
     have hrest := ih updated
-    simp only [rustTrace, rustFrame_correct, Bind.bind, Pure.pure]
+    simp only [rustTrace, rustFrame_correct, Bind.bind, Pure.pure, bind_ok]
     change (do let (s, xs) ← (do
                   let (s, xs) ← rustTrace version updated rest
                   pure (s, addSender version event.node

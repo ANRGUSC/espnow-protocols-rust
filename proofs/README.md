@@ -5,6 +5,18 @@ Start with the versioned flood's receive path. The properties below are proof ta
 - **Single-node correctness** covers the full behavior of an extracted handler for every input and every well-formed initial state. A local history theorem can also describe what that node retains after any sequence of events.
 - **Global theorems** describe a network of nodes running those handlers. Agreement, conditional delivery, and a bound on aggregate broadcast requests each need their own trace statement and assumptions.
 
+## Run the flooding verification
+
+On Linux, install Elan and Rustup and put the `aeneas` and `charon` executables from the pinned [Aeneas release](https://github.com/AeneasVerif/aeneas/releases/tag/nightly-2026.12.10-0a8562f) on `PATH`. From the repository root, run:
+
+```sh
+bash scripts/verify-protocol flooding
+```
+
+The script regenerates `Flooding/Generated/` from the production `protocols/flooding/src/wire.rs` using the ESP32-C3 Rust target, then builds the flooding proof library and checks the axioms used by its public results. `Flooding/Spec.lean` defines the independent byte-level specification. `Flooding/Local.lean` connects the extracted handler to that specification. `Flooding/Trace.lean` transfers the network theorems to traces that run the extracted handler. These traces count broadcast requests and take delivered frames as inputs. The runtime's packet delivery, state storage, and behavior across a reboot are separate obligations.
+
+The `Lean verification` workflow selects proof jobs from the Git change. The flooding job runs for its Rust or Lean changes and changes to shared dependencies. An unrelated protocol or a documentation-only change skips extraction. The aggregate check reports whether the selected jobs passed or whether there were no affected proof targets.
+
 ## Network model and extraction
 
 Use a finite set of configured nodes with one state per node. Each step delivers a local request, a timer, or a packet to one node, runs that node's Rust transition, and records its actions. A broadcast request counts once even if the runtime delivers it to many neighbors. Packets may be lost, duplicated, delayed, or reordered. A delivery carries the original sending node and bytes, and refers to an earlier send over an allowed link. Model arbitrary raw bytes at the decoder separately. Add restart, forged senders, and link changes as explicit extensions when a theorem needs them.

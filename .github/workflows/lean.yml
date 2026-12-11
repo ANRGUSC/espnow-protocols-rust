@@ -69,6 +69,27 @@ jobs:
         run: |
           lake exe cache get
           lake build Flooding
+      - name: Check that duplicate forwarding breaks the proof
+        if: matrix.protocol == 'flooding'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path('protocols/flooding/src/wire.rs')
+          original = source.read_text()
+          gate = 'Some(version) => version < incoming,'
+          if original.count(gate) != 1:
+              raise SystemExit('Could not locate the strict version gate for the negative control')
+          source.write_text(original.replace(gate, 'Some(version) => version <= incoming,'))
+          PY
+          bash scripts/verify-protocol flooding --extract-only
+          if (cd proofs && lake build Flooding) > "$RUNNER_TEMP/duplicate-control.log" 2>&1; then
+            echo 'The duplicate-forwarding mutant unexpectedly passed' >&2
+            exit 1
+          fi
+          grep -F 'Rust version gate differs from the Lean specification' "$RUNNER_TEMP/duplicate-control.log"
 
   result:
     name: Lean verification result
