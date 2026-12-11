@@ -109,4 +109,62 @@ theorem rust_broadcast_bound (version : Nat) (state : FrameNetwork n)
   | vis effect continuation => simp only [htrace, Bind.bind, bind_vis, vis_not_ok] at h
   | div => simp only [htrace, Bind.bind, bind_div, div_not_ok] at h
 
+private theorem rust_final_state (counted : Nat) (state final : FrameNetwork n)
+    (events : List (FrameEvent n)) (requests : List (Fin n))
+    (run : rustTrace counted state events = .ok (final, requests)) :
+    final.toModel = finish advance state.toModel (events.map FrameEvent.toModel) := by
+  have h := rust_trace_correct counted state events
+  rw [run] at h
+  have heq : (final.toModel, requests) =
+      (finish advance state.toModel (events.map FrameEvent.toModel),
+        senders advance counted state.toModel (events.map FrameEvent.toModel)) := by
+    simpa [Bind.bind, Pure.pure] using h
+  exact congrArg Prod.fst heq
+
+theorem rust_maximum_version_history (counted : Nat) (state final : FrameNetwork n)
+    (events : List (FrameEvent n)) (requests : List (Fin n))
+    (run : rustTrace counted state events = .ok (final, requests)) (node : Fin n) :
+    final.toModel node = firstMaximum ((state.toModel node).toList ++
+      localInputs node (events.map FrameEvent.toModel)) := by
+  rw [rust_final_state counted state final events requests run]
+  exact maximum_version_history advance (fun _ _ => rfl) _ _ node
+
+theorem rust_agreement (counted : Nat) (state final : FrameNetwork n)
+    (events : List (FrameEvent n)) (requests : List (Fin n))
+    (run : rustTrace counted state events = .ok (final, requests))
+    (valueFor : Nat → List UInt8)
+    (initial : ∀ node snapshot, state.toModel node = some snapshot →
+      snapshot.payload = valueFor snapshot.version)
+    (inputs : ∀ event ∈ events.map FrameEvent.toModel, ∀ snapshot,
+      event.input = some snapshot → snapshot.payload = valueFor snapshot.version)
+    (a b : Fin n) (x y : Snapshot (List UInt8))
+    (ha : final.toModel a = some x) (hb : final.toModel b = some y)
+    (sameVersion : x.version = y.version) : x.payload = y.payload := by
+  rw [rust_final_state counted state final events requests run] at ha hb
+  exact agreement advance (fun _ _ => rfl) valueFor _ _ initial inputs a b x y ha hb sameVersion
+
+theorem rust_reaches_delivered_version (counted : Nat) (state final : FrameNetwork n)
+    (events : List (FrameEvent n)) (requests : List (Fin n))
+    (run : rustTrace counted state events = .ok (final, requests))
+    (delivery : FrameEvent n) (occurs : delivery ∈ events) (packet : Snapshot (List UInt8))
+    (decoded : delivery.toModel.input = some packet) : Reached (final.toModel delivery.node) packet.version := by
+  rw [rust_final_state counted state final events requests run]
+  exact reaches_delivered_version advance (fun _ _ => rfl) state.toModel _ delivery.node packet
+    delivery.toModel (List.mem_map.mpr ⟨delivery, occurs, rfl⟩) rfl decoded
+
+theorem rust_convergence_after_highest_delivery (counted : Nat) (state final : FrameNetwork n)
+    (events : List (FrameEvent n)) (requests : List (Fin n))
+    (run : rustTrace counted state events = .ok (final, requests))
+    (version : Nat) (valueFor : Nat → List UInt8)
+    (initial : ∀ node snapshot, state.toModel node = some snapshot →
+      snapshot.version ≤ version ∧ snapshot.payload = valueFor snapshot.version)
+    (inputs : ∀ event ∈ events.map FrameEvent.toModel, ∀ snapshot, event.input = some snapshot →
+      snapshot.version ≤ version ∧ snapshot.payload = valueFor snapshot.version)
+    (coverage : ∀ node, ∃ delivery ∈ events.map FrameEvent.toModel, ∃ snapshot,
+      delivery.node = node ∧ delivery.input = some snapshot ∧ snapshot.version = version) :
+    final.toModel = fun _ => some ⟨version, valueFor version⟩ := by
+  rw [rust_final_state counted state final events requests run]
+  exact convergence_after_highest_delivery advance (fun _ _ => rfl) state.toModel _
+    version valueFor initial inputs coverage
+
 end Flooding
