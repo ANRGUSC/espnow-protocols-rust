@@ -1,5 +1,5 @@
 {
-  "path": "protocols/ctp-collection/src/routing.rs",
+  "path": "protocols/ctp-collection/src/rank_guard.rs",
   "before": "receiver < sender && sender <= MAX_RANK",
   "after": "receiver <= sender && sender <= MAX_RANK",
   "test": "equal_rank_is_inconsistent_and_requires_repair",

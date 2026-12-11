@@ -4,6 +4,7 @@ use beacon_etx::collection::{emit_protocol, Base, Choice, DropReason, Item, Outp
 use beacon_etx::{node_at, schedule_first, schedule_next, Input, PULSE, PULSE_MS};
 use protocol_api::{Action, Event, NodeId, Protocol};
 
+mod score_guard;
 pub mod selection;
 
 use selection::{link_score, maximum_positive};

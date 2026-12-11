@@ -24,11 +24,15 @@ pub fn all_pages_ready(validated: u8, pages: u8) -> bool {
 }
 
 fn contains_every_index(mask: u8, count: u8) -> bool {
-    match count {
-        1 => mask == 1,
-        2 => mask == 3,
-        3 => mask == 7,
-        4 => mask == 15,
-        _ => false,
+    if count == 1 {
+        mask == 1
+    } else if count == 2 {
+        mask == 3
+    } else if count == 3 {
+        mask == 7
+    } else if count == 4 {
+        mask == 15
+    } else {
+        false
     }
 }

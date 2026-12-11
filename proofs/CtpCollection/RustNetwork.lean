@@ -9,9 +9,9 @@ namespace CtpCollection
 common snapshot. Suitability of a cached advertised rank is a separate premise. -/
 inductive RustPath (rank : Nat → U16) : Nat → Nat → Prop
   | edge {start finish : Nat} :
-      Generated.routing.decreasing (rank start) (rank finish) = .ok true → RustPath rank start finish
+      Generated.rank_guard.decreasing (rank start) (rank finish) = .ok true → RustPath rank start finish
   | extend {start next finish : Nat} :
-      Generated.routing.decreasing (rank start) (rank next) = .ok true →
+      Generated.rank_guard.decreasing (rank start) (rank next) = .ok true →
       RustPath rank next finish → RustPath rank start finish
 
 theorem rust_path_correct {rank : Nat → U16} {start finish : Nat} (path : RustPath rank start finish) :

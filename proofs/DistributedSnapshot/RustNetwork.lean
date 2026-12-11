@@ -17,10 +17,10 @@ theorem rust_step_refines (step : RustStep channel event next) : next = apply ch
   cases step with
   | capture => rfl
   | marker => rfl
-  | receipt channel value record ran =>
+  | receipt =>
+      rename_i ran
       rw [rust_records_crossing_correct] at ran
-      rw [← Result.ok_injective ran]
-      rfl
+      simp [apply, ← Result.ok_injective ran]
 
 inductive RustHistory : Channel → List Event → Channel → Prop where
   | nil (initial : Channel) : RustHistory initial [] initial

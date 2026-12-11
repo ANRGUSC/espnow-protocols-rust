@@ -12,7 +12,7 @@ def view (option : Rated) : Candidate := ⟨option.1, option.2.val⟩
 def rustScan (current : Rated) : List Rated → Result Rated
   | [] => .ok current
   | head :: tail => do
-    let improve ← Generated.selection.improves current.2 head.2
+    let improve ← Generated.score_guard.improves current.2 head.2
     rustScan (if improve then head else current) tail
 
 def rustView (current : Rated) (options : List Rated) : Result Candidate := do
@@ -56,6 +56,17 @@ theorem rust_waits_iff_no_positive (options : List Rated) (chosen : Rated)
     exact ⟨original, eligible, hasScore⟩
   · rintro ⟨candidate, listed, positive⟩
     exact waiting.mpr ⟨view candidate, List.mem_map_of_mem _ listed, positive⟩
+
+theorem rust_retains_maximal_incumbent (current chosen : Rated) (options : List Rated)
+    (run : rustScan current options = .ok chosen)
+    (bounded : ∀ candidate ∈ options, candidate.2.val ≤ current.2.val) : view chosen = view current := by
+  have exactView : Result.ok (view chosen) = .ok (scan (view current) (options.map view)) := by
+    simpa [rustView, run, Pure.pure] using rust_scan_correct current options
+  rw [Result.ok_injective exactView]
+  apply scan_retains_maximal_incumbent
+  intro candidate present
+  obtain ⟨original, listed, rfl⟩ := List.mem_map.mp present
+  exact bounded original listed
 
 /-- The scheduler owns in-flight items. Only a positive result of the Rust
 comparison replay can create an in-flight item in this ownership model. -/

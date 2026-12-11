@@ -1,6 +1,6 @@
 //! Selection over already validated and fresh neighbor ranks.
 
-pub const MAX_RANK: u16 = 60_000;
+pub use crate::rank_guard::{decreasing, MAX_RANK};
 pub const NODES: usize = 26;
 
 pub fn path_rank(advertised: u16, link: u16) -> Option<u16> {
@@ -10,10 +10,6 @@ pub fn path_rank(advertised: u16, link: u16) -> Option<u16> {
     } else {
         Some(total as u16)
     }
-}
-
-pub fn decreasing(sender: u16, receiver: u16) -> bool {
-    receiver < sender && sender <= MAX_RANK
 }
 
 pub fn select(costs: &[Option<u16>; NODES], incumbent: Option<u8>, margin: u16) -> Option<u8> {

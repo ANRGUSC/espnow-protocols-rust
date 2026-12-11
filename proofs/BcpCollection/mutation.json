@@ -1,5 +1,5 @@
 {
-  "path": "protocols/bcp-collection/src/selection.rs",
+  "path": "protocols/bcp-collection/src/score_guard.rs",
   "before": "challenger > highest",
   "after": "challenger >= highest",
   "test": "score_uses_signed_64_bits_and_selection_prefers_lowest_equal_origin",

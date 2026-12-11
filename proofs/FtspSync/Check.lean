@@ -12,7 +12,9 @@ run_cmd do
       `FtspSync.deadline_inclusive,
       `FtspSync.rust_holdover_fresh_correct,
       `FtspSync.rust_reporting_basis_fresh,
-      `FtspSync.rust_no_refresh_expires] do
+      `FtspSync.rust_no_refresh_expires,
+      `FtspSync.affine_error_bound,
+      `FtspSync.rust_report_conditional_error] do
     unless (← getEnv).contains result do
       throwError "missing proof {result}"
     let axioms ← collectAxioms result

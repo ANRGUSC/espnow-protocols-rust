@@ -26,7 +26,7 @@ theorem rust_observed_correct (log : List Probe) (sender epoch endSeq : Nat) (of
   | cons head tail ih =>
     simp only [rustObserved, rust_window_correct, bind_ok, ih, List.map_cons]
     cases seen : inWindow head.val && log.contains ⟨sender, epoch, endSeq - head.val⟩ <;>
-      simp [List.filter, seen, Pure.pure]
+      simp [List.filter, seen, Pure.pure, -List.contains_eq_mem]
 
 theorem rust_snapshot_sound (log : List Probe) (sender epoch endSeq : Nat)
     (offsets : List U16) (shown : List Nat)

@@ -9,8 +9,8 @@ def rustReplay (seen : Bool) : List Bool → Result (Bool × Nat)
   | [] => .ok (seen, 0)
   | room :: rest => do
       let effect ← Generated.transition.first_effect seen room
-      let (final, effects) ← rustReplay (seen || effect) rest
-      pure (final, effects + effect.toNat)
+      let outcome ← rustReplay (seen || effect) rest
+      pure (outcome.1, outcome.2 + effect.toNat)
 
 theorem rust_replay_correct (seen : Bool) (arrivals : List Bool) :
     rustReplay seen arrivals = .ok (replay seen arrivals) := by

@@ -27,6 +27,18 @@ theorem scan_bounds (initial : Candidate) (candidates : List Candidate) :
       exact Int.le_trans (better_ge initial head).2 next.1
     · exact next.2 candidate rest
 
+theorem scan_retains_maximal_incumbent (current : Candidate) (candidates : List Candidate)
+    (bounded : ∀ candidate ∈ candidates, candidate.score ≤ current.score) : scan current candidates = current := by
+  induction candidates with
+  | nil => rfl
+  | cons head tail ih =>
+    have below := bounded head List.mem_cons_self
+    have notImprovement : ¬ current.score < head.score := by omega
+    have retained : better current head = current := by simp [better, improves, notImprovement]
+    change scan (better current head) tail = current
+    rw [retained]
+    exact ih fun candidate occurs => bounded candidate (List.mem_cons_of_mem _ occurs)
+
 theorem positive_choice_exists_iff (candidates : List Candidate) :
     0 < (scan wait candidates).score ↔ ∃ candidate ∈ candidates, 0 < candidate.score := by
   have origin : ∀ current options, scan current options = current ∨ scan current options ∈ options := by

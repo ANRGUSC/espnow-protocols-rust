@@ -33,4 +33,12 @@ theorem duplicates_do_not_change_observations (log : List Probe) (probe : Probe)
       fun membership => previous ((List.mem_cons.mp membership).elim (fun same => same.symm ▸ earlier) id)
     simp only [List.contains_eq_mem, previous, current, decide_false]
 
+theorem ack_cost_is_reciprocal (receivedIn sentIn receivedOut sentOut : Nat) :
+    ackCost receivedIn sentIn receivedOut sentOut = ackCost receivedOut sentOut receivedIn sentIn := by
+  simp [ackCost, Nat.mul_comm, and_comm]
+
+theorem asymmetric_window_example :
+    directionCost 18 20 = some 112 ∧ directionCost 10 20 = some 200 ∧ ackCost 18 20 10 20 = some 223 := by
+  decide
+
 end BeaconEtx

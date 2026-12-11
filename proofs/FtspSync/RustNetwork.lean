@@ -26,4 +26,18 @@ theorem rust_no_refresh_expires {trace : List Event} {now sample : Nat} {allowan
   have bound := (rust_reporting_basis_fresh report).2.2
   omega
 
+theorem rust_report_conditional_error {trace : List Event} {now sample : Nat} {allowance : U32}
+    (report : RustReport trace now sample allowance)
+    (truthAnchor fitAnchor truthRate fitRate reading timestampError rateError roundingError : Int)
+    (rateBound : 0 ≤ rateError)
+    (anchor : -timestampError ≤ fitAnchor - truthAnchor ∧ fitAnchor - truthAnchor ≤ timestampError)
+    (rate : -rateError ≤ fitRate - truthRate ∧ fitRate - truthRate ≤ rateError)
+    (rounding : -roundingError ≤ reading - (fitAnchor + fitRate * Int.ofNat (now - sample)) ∧
+      reading - (fitAnchor + fitRate * Int.ofNat (now - sample)) ≤ roundingError) :
+    inErrorBudget reading (truthAnchor + truthRate * Int.ofNat (now - sample))
+      (timestampError + rateError * Int.ofNat allowance.val + roundingError) := by
+  have fresh := (rust_reporting_basis_fresh report).2.2
+  exact affine_error_bound _ _ _ _ _ _ _ _ _ _ (Int.natCast_nonneg _)
+    (Int.ofNat_le.mpr fresh) rateBound anchor rate rounding
+
 end FtspSync

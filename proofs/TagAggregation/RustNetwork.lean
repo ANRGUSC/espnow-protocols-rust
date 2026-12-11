@@ -12,7 +12,8 @@ def rustStep (state : Ledger) (arrival : Arrival) : Result Ledger := do
 
 theorem rust_step_correct (state : Ledger) (arrival : Arrival) :
     rustStep state arrival = .ok (step state arrival) := by
-  simp [rustStep, rust_admits_child_correct, step, admit, bind_ok, Pure.pure]
+  cases admitted : admitsChild true arrival.current (decide (arrival.report ∈ state.pending)) arrival.shape <;>
+    simp [rustStep, rust_admits_child_correct, step, admit, bind_ok, Pure.pure, admitted]
 
 def rustReplay (state : Ledger) : List Arrival → Result Ledger
   | [] => .ok state

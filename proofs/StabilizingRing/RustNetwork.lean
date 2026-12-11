@@ -5,8 +5,8 @@ open Aeneas Aeneas.Std
 
 namespace StabilizingRing
 
-def RustRead (bottom : Bool) (given predecessor after : Fin 3) : Prop :=
-  ∃ current left : U16, current.val = given.val ∧ left.val = predecessor.val ∧
+def RustRead (bottom : Bool) (currentRegister predecessor after : Fin 3) : Prop :=
+  ∃ current left : U16, current.val = currentRegister.val ∧ left.val = predecessor.val ∧
     rustNext bottom current left 3#u16 = .ok (some after.val)
 
 inductive RustStep : Ring → Ring → Prop where
@@ -17,35 +17,38 @@ inductive RustStep : Ring → Ring → Prop where
   | top (ring : Ring) (after : Fin 3) (read : RustRead false ring.c ring.b after) :
       RustStep ring { ring with c := after }
 
-private theorem read_refines (read : RustRead bottom given predecessor after) :
-    nextRegister bottom given.val predecessor.val 3 = some after.val := by
+private theorem read_refines (read : RustRead bottom currentRegister predecessor after) :
+    nextRegister bottom currentRegister.val predecessor.val 3 = some after.val := by
   obtain ⟨current, left, before, sensed, ran⟩ := read
   rw [rust_next_register_correct] at ran
   simpa [before, sensed] using Result.ok_injective ran
 
-private theorem bottom_decoded (given predecessor after : Fin 3) :
-    nextRegister true given.val predecessor.val 3 = some after.val →
-      predecessor = given ∧ after = given + 1 := by
-  rcases register_cases given with rfl | rfl | rfl <;>
+private theorem bottom_decoded (currentRegister predecessor after : Fin 3) :
+    nextRegister true currentRegister.val predecessor.val 3 = some after.val →
+      predecessor = currentRegister ∧ after = currentRegister + 1 := by
+  rcases register_cases currentRegister with rfl | rfl | rfl <;>
     rcases register_cases predecessor with rfl | rfl | rfl <;>
     rcases register_cases after with rfl | rfl | rfl <;> decide
 
-private theorem follower_decoded (given predecessor after : Fin 3) :
-    nextRegister false given.val predecessor.val 3 = some after.val →
-      predecessor ≠ given ∧ after = predecessor := by
-  rcases register_cases given with rfl | rfl | rfl <;>
+private theorem follower_decoded (currentRegister predecessor after : Fin 3) :
+    nextRegister false currentRegister.val predecessor.val 3 = some after.val →
+      predecessor ≠ currentRegister ∧ after = predecessor := by
+  rcases register_cases currentRegister with rfl | rfl | rfl <;>
     rcases register_cases predecessor with rfl | rfl | rfl <;>
     rcases register_cases after with rfl | rfl | rfl <;> decide
 
 theorem rust_step_refines (step : RustStep start after) : after ∈ moves start := by
   cases step with
-  | bottom ring after read =>
+  | bottom =>
+      rename_i read
       obtain ⟨same, rfl⟩ := bottom_decoded _ _ _ (read_refines read)
       simp [moves, same]
-  | middle ring after read =>
+  | middle =>
+      rename_i read
       obtain ⟨diff, rfl⟩ := follower_decoded _ _ _ (read_refines read)
       simp [moves, diff]
-  | top ring after read =>
+  | top =>
+      rename_i read
       obtain ⟨diff, rfl⟩ := follower_decoded _ _ _ (read_refines read)
       simp [moves, diff]
 

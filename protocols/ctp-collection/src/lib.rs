@@ -4,6 +4,7 @@ use beacon_etx::collection::{emit_protocol, Base, DropReason, Envelope, Item, Ou
 use beacon_etx::{node_at, schedule_first, schedule_next, Input, Mark, PULSE, PULSE_MS};
 use protocol_api::{Action, Event, NodeId, Protocol};
 
+mod rank_guard;
 pub mod routing;
 
 use routing::{decreasing, path_rank, select, MAX_RANK};
