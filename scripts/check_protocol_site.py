@@ -71,7 +71,7 @@ def check_site(output: Path, revision: str | None = None) -> list[str]:
             continue
         document = documents[page]
         if document.ids["background"] != 1:
-            errors.append(f"{page} must have one protocol background section")
+            errors.append(f"{page} must have one protocol introduction")
         links = {link for _, link in document.links}
         for item in entry["sources"]:
             if item["url"] not in links:

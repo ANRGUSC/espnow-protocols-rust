@@ -95,6 +95,7 @@ li + li { margin-top: .25em; }
 .hero, .protocol-heading { padding-block: clamp(2.1rem, 6vw, 4.2rem) clamp(1.45rem, 4vw, 2.6rem); }
 .hero p, .protocol-heading > p { max-width: 67ch; font-size: clamp(1.04rem, 1.8vw, 1.23rem); }
 .hero a, .protocol-heading a { font-weight: 650; }
+.protocol-references { max-width: 75ch; padding-inline-start: 1.25rem; font-size: .9rem; }
 .repository-link { display: inline-flex; align-items: center; gap: .45rem; }
 .repository-link img { flex: none; }
 .repository-link span { overflow-wrap: anywhere; }

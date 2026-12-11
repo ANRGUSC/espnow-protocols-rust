@@ -436,14 +436,17 @@ def details(protocol, revision, receipts, stale):
     reference_items = "".join(f"<li>{href(item['url'], item['label'])}</li>" for item in background["sources"])
     return document(f"{title} | Protocol Rosetta", "../../", f"""
 <nav class="breadcrumbs" aria-label="Breadcrumb">{href("../../", "All protocols")} <span aria-hidden="true">/</span> <span aria-current="page">{escape(title)}</span></nav>
-<header class="protocol-heading"><h1>{escape(title)}</h1><p>{escape(protocol["rule"])}</p>
-<p class="source-list">Source revision {commit} · {rust} · {lean} · {href("#background", "Background and references")}</p>{upstream_html}</header>
+<header class="protocol-heading"><h1>{escape(title)}</h1>
+<p id="background">{escape(background["context"])}</p>
+<ul class="source-list protocol-references" aria-label="Protocol references">{reference_items}</ul>
+<p class="source-list">Source revision {commit} · {rust} · {lean}</p>{upstream_html}</header>
 {trace(protocol, revision)}
 <section class="claims" data-claims data-default="{escape(protocol['default'])}" aria-labelledby="guarantees">
 <h2 id="guarantees">What does the proof guarantee?</h2>
 <nav class="claim-nav" aria-label="Guarantee">{"".join(selectors)}</nav>
 {"".join(panels)}</section>
 <section class="representations"><h2>From protocol rule to checked code</h2>
+<p>{escape(protocol["rule"])}</p>
 <p>Operational pseudocode</p><pre>{code(pseudo)}</pre>
 <p>Charon and {escape(protocol['extractor'])} translate the selected {escape(protocol['language'])} functions. Lean relates their output to the independent protocol model.</p>
 {implementation_html}<p class="source-list">{" · ".join(source(revision, item) for item in protocol["entry"])} · {recipe}</p>
@@ -453,11 +456,6 @@ def details(protocol, revision, receipts, stale):
 <h3>Reproduce the checks</h3>
 <p>On Linux, install the tools from the repository’s {href(source_url(revision, "README.md") + "#verify-the-rust-protocols-with-lean", "verification guide")}. Run these commands from the checkout.</p>
 <pre>{code(f"bash scripts/verify-protocol {slug}" + chr(10) + f"cargo run --locked -p espnow-sim -- {slug}" + chr(10) + receipts["host"]["command"])}</pre>
-</section>
-<section class="representations" aria-labelledby="background">
-<h2 id="background">Protocol background and references</h2>
-<p>{escape(background["context"])}</p>
-<ul>{reference_items}</ul>
 </section>""")
 
 

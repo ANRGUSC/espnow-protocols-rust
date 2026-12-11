@@ -1,6 +1,6 @@
 {
   "hello": {
-    "context": "Periodic HELLO messages are a standard way for wireless nodes to announce their presence. This teaching example uses one designated broadcaster and a fixed greeting to exercise timer service and receive handling.",
+    "context": "One board says hello on a timer, and a nearby board reports what it hears. This is a quick way to check that the radio, timers, and receive handler are working before trying a more complicated protocol. The demo comes from the project’s ESP-IDF Hello example. The MANET neighborhood discovery standard shows how real networks use periodic greetings to learn who is nearby.",
     "sources": [
       {
         "label": "Clausen et al., MANET Neighborhood Discovery Protocol, RFC 6130 §4.3 (2011)",
@@ -13,7 +13,7 @@
     ]
   },
   "flooding": {
-    "context": "The original PyWiSim flood tracks origins. The Rust example tracks a configuration version, using the same broad freshness idea as sequence-numbered link-state flooding. OSPF additionally uses acknowledgments and retransmission.",
+    "context": "When one device publishes a new configuration, its neighbors pass it on so it can reach devices beyond direct radio range. Each device remembers the newest version it has seen, so an old or repeated message cannot make it send the same update again. The demo grew out of PyWiSim. OSPF’s standard describes a related use of version information to spread network updates.",
     "sources": [
       {
         "label": "Moy, OSPF Version 2, RFC 2328 §13 (1998)",
@@ -26,7 +26,7 @@
     ]
   },
   "echo": {
-    "context": "Chang's Echo algorithms pair outward exploration with returns on a general graph. Dijkstra and Scholten independently used feedback to detect termination of a diffusing computation. This demo uses explicit cross-edge rejection and a single fresh run.",
+    "context": "One device sends a message outward through the network and waits for replies to work their way back. The last reply tells the starter when all the devices it can reach have finished, which is useful when a task such as gathering results must finish before another begins. The demo follows Chang’s Echo algorithms and shows how a lost reply can leave the starter waiting.",
     "sources": [
       {
         "label": "Chang, Echo Algorithms (1982)",
@@ -39,7 +39,7 @@
     ]
   },
   "aodv": {
-    "context": "AODV discovers routes on demand using requests and replies, and ranks routes by destination sequence number and hop count. This example uses a compact ESP-NOW exchange and retained route tables.",
+    "context": "When a device needs to send to a destination it has no route to, it asks its neighbors to pass along a route request. A reply travels back and lets devices along the way learn where to send future packets. This lets a network find paths as it needs them. The demo uses a small version of the route request and reply exchange from the AODV standard.",
     "sources": [
       {
         "label": "Perkins, Belding-Royer, and Das, AODV Routing, RFC 3561 §§6.5–6.7 (2003)",
@@ -52,7 +52,7 @@
     ]
   },
   "leader-election": {
-    "context": "Classical extrema-based election chooses a unique ranked candidate. Chang and Roberts study this idea on a ring, and OSPF uses priority and router ID in its designated-router election. This example floods fixed candidates and reports the greatest rank observed by a local timer.",
+    "context": "The devices share their candidates so they can pick one device to coordinate a task. They rank candidates by priority, using the device ID to break ties. If a device reports before the winning candidate reaches it, it can name a different leader. Choosing the highest-ranked candidate is the idea behind Chang and Roberts’s ring election. The priority and ID tie-break also appears in OSPF.",
     "sources": [
       {
         "label": "Chang and Roberts, An Improved Algorithm for Decentralized Extrema-Finding in Circular Configurations of Processes (1979)",
@@ -65,7 +65,7 @@
     ]
   },
   "consensus": {
-    "context": "The PyWiSim example floods ballots and decides from the votes present at a local deadline. Classical agreement research frames the stronger problem of getting separated participants to agree under faults. Here agreement requires matching authentic observations at the deciding timers.",
+    "context": "Each device sends its vote around the network and counts the votes it has heard by its deadline. This demo makes it easy to see when a simple majority gives everyone the same answer and when lost messages leave devices with different results. The voting rule comes from PyWiSim. Pease, Shostak, and Lamport’s paper puts it in the broader context of reaching agreement when things go wrong.",
     "sources": [
       {
         "label": "Pease, Shostak, and Lamport, Reaching Agreement in the Presence of Faults (1980)",
@@ -78,7 +78,7 @@
     ]
   },
   "two-phase-commit": {
-    "context": "Classic two-phase commit separates voting from dissemination of a coordinator's decision. The demo uses one fresh transaction with fixed participants. A missing vote can leave it blocked.",
+    "context": "Before several devices make one shared change, a coordinator asks whether each is ready. It tells them to go ahead only if every device votes yes. This is useful when different parts of a transaction need the same outcome. The demo follows the two-phase commit described by Jim Gray and shows how the group can get stuck waiting for a lost vote.",
     "sources": [
       {
         "label": "Gray, Notes on Data Base Operating Systems (1978)",
@@ -91,7 +91,7 @@
     ]
   },
   "coap-confirmable": {
-    "context": "CoAP confirmable messages pair retransmission with acknowledgments and duplicate detection. The demo isolates one outstanding exchange and a bounded receiver cache.",
+    "context": "A device sends a request and tries again if no acknowledgment arrives. If the first request already took effect, the receiver can recognize the retry and acknowledge it without repeating the work while it still remembers the request. That matters for commands such as incrementing a counter. The demo illustrates the confirmable-message and duplicate-handling rules from the CoAP standard.",
     "sources": [
       {
         "label": "Shelby, Hartke, and Bormann, The Constrained Application Protocol, RFC 7252 §§4.2 and 4.4–4.5 (2014)",
@@ -100,7 +100,7 @@
     ]
   },
   "trickle": {
-    "context": "Trickle listens for consistent messages and suppresses redundant transmissions while adapting its interval to inconsistency. The demo uses logical intervals and a timer generation to discard stale callbacks.",
+    "context": "Devices that already have the same information can keep their radios quiet when they hear enough neighbors say so. When a device hears something different, it starts checking and speaking up more often. That helps new updates spread without a steady stream of repeated messages. The demo follows Levis and colleagues’ Trickle paper and the algorithm later specified in RFC 6206.",
     "sources": [
       {
         "label": "Levis et al., The Trickle Algorithm, RFC 6206 §4 (2011)",
@@ -113,7 +113,7 @@
     ]
   },
   "tag-aggregation": {
-    "context": "TAG pushes aggregation into a sensor network and combines partial results up a routing tree. The demo uses a fixed tree and collects a sum and count for each epoch.",
+    "context": "Instead of asking every sensor to send a separate reading all the way to a collector, this demo lets nearby devices combine their readings on the way. Each device sends a subtotal and a count, which the collector can use to calculate an average. The idea comes from Madden and colleagues’ TAG paper. The demo also shows why an old report cannot substitute for a fresh one.",
     "sources": [
       {
         "label": "Madden, Franklin, Hellerstein, and Hong, TAG: A Tiny AGgregation Service for Ad-Hoc Sensor Networks (2002)",
@@ -122,7 +122,7 @@
     ]
   },
   "g-counter": {
-    "context": "A G-counter is a state-based CRDT built from one grow-only component per replica. The demo exchanges bounded vectors and merges each component by maximum.",
+    "context": "Several devices can count events even when they lose contact. Each device keeps its own running count, and when they reconnect they share those counts and keep the largest value seen for each device. Adding those values gives a total without counting the same update twice. This grow-only counter comes from Shapiro and colleagues’ work on data that can be updated and merged across devices.",
     "sources": [
       {
         "label": "Shapiro, Preguiça, Baquero, and Zawirski, A Comprehensive Study of Convergent and Commutative Replicated Data Types (2011)",
@@ -131,7 +131,7 @@
     ]
   },
   "spray-and-wait": {
-    "context": "Binary Spray and Wait hands roughly half of a holder's copy budget to a relay. The demo models a bounded budget as identified permissions that can be in transit or stranded after loss.",
+    "context": "If devices only meet occasionally, a message can hitch a ride with a few of them until one meets its destination. Each copy uses part of a fixed budget, so the network can improve the chance of delivery without letting copies multiply indefinitely. The demo follows the binary version of the Spray and Wait paper and shows what happens when a handoff or its acknowledgment is lost.",
     "sources": [
       {
         "label": "Spyropoulos, Psounis, and Raghavendra, Spray and Wait (2005)",
@@ -140,7 +140,7 @@
     ]
   },
   "paged-dissemination": {
-    "context": "Deluge spreads large objects in pages across a sensor network. This demo keeps the page and chunk structure with one known publisher and stages an object in memory after validation.",
+    "context": "A large file, such as a firmware update, may need many radio packets to reach a device. This demo divides the file into pages and smaller chunks so a receiver can request the pieces it missed and check each page before marking the file ready. The page-and-chunk approach comes from Hui and Culler’s Deluge paper.",
     "sources": [
       {
         "label": "Hui and Culler, The Dynamic Behavior of a Data Dissemination Protocol for Network Programming at Scale (2004)",
@@ -149,7 +149,7 @@
     ]
   },
   "ctp-collection": {
-    "context": "CTP uses link estimates and a routing gradient to collect data at a sink, with data-path validation to detect problems. The demo isolates parent hysteresis, fresh additive ranks, and repair on a gradient violation.",
+    "context": "When several sensors need to send readings to one collector, each can hand its packets to a neighbor that has a better path. This demo shows how devices use recent link measurements to choose that neighbor and how a packet can reveal that an old route needs repair. Those ideas come from Gnawali and colleagues’ Collection Tree Protocol paper.",
     "sources": [
       {
         "label": "Gnawali et al., Collection Tree Protocol (2009)",
@@ -158,7 +158,7 @@
     ]
   },
   "distributed-snapshot": {
-    "context": "The Chandy–Lamport algorithm uses markers on FIFO channels to capture local states and messages in transit. This demo exposes the recording interval for an incoming channel and shows what goes wrong when a marker overtakes data.",
+    "context": "How do you take a picture of a running network when some messages are still on the way? Each device records its own state, then uses special markers to work out which incoming messages belong in the picture. This can help answer questions about the whole system, such as whether work is still in flight. The demo follows Chandy and Lamport’s snapshot paper and shows why messages on each link must arrive in the order they were sent.",
     "sources": [
       {
         "label": "Chandy and Lamport, Distributed Snapshots (1985)",
@@ -167,7 +167,7 @@
     ]
   },
   "stabilizing-ring": {
-    "context": "Dijkstra's ring rules use a distinguished bottom node and predecessor reads to recover a legitimate state. The checked demo result uses three nodes and atomic enabled moves. A separate trace exercises a stale predecessor read.",
+    "context": "Imagine devices arranged in a circle that should give just one device a turn at a time. If they start with conflicting ideas about whose turn it is, simple rules based on a neighbor’s state can eventually restore order. This demo follows Dijkstra’s self-stabilizing ring and shows both recovery under the intended rules and a case where old neighbor information prevents a move.",
     "sources": [
       {
         "label": "Dijkstra, Self-Stabilizing Systems in Spite of Distributed Control (1974)",
@@ -176,7 +176,7 @@
     ]
   },
   "push-sum": {
-    "context": "Push-Sum estimates an aggregate by gossiping pairs of sum and weight. The demo uses integer splits that keep the remainder and accounts for both resident and outstanding mass.",
+    "context": "A group can estimate the average of its readings without sending them all to a central device. Each device shares part of its running total and part of its weight with a neighbor. The ratio helps estimate the average. Based on Kempe, Dobra, and Gehrke’s gossip paper, this demo shows how a repeated or lost transfer affects what devices are holding.",
     "sources": [
       {
         "label": "Kempe, Dobra, and Gehrke, Gossip-Based Computation of Aggregate Information (2003)",
@@ -185,7 +185,7 @@
     ]
   },
   "ftsp-sync": {
-    "context": "FTSP distributes a time reference and estimates clock conversion from timestamp samples. This demo uses a fixed root, affine fits, and a maximum holdover age.",
+    "context": "Two devices may record the same event with different clock readings. In this demo, one reference device sends time readings that others use to estimate both how far their clocks are off and how fast they drift. That makes readings from different sensors easier to compare. The demo draws on Maróti and colleagues’ Flooding Time Synchronization Protocol and shows what happens when fresh time messages stop arriving.",
     "sources": [
       {
         "label": "Maróti, Kusy, Simon, and Lédeczi, The Flooding Time Synchronization Protocol (2004)",
@@ -194,7 +194,7 @@
     ]
   },
   "sixp-schedule": {
-    "context": "6P lets neighboring 6TiSCH nodes negotiate cells. The demo isolates one three-step ADD negotiation using logical slots and channels.",
+    "context": "Two nearby devices agree on a time slot and a radio channel for talking to each other. Scheduling a shared slot helps one device know when to listen and the other know when to send. This demo follows the three-message exchange in the 6TiSCH 6P standard and shows how losing the final confirmation can leave only one device with a booking.",
     "sources": [
       {
         "label": "Wang et al., 6TiSCH Operation Sublayer Protocol, RFC 8480 §3.3 (2018)",
@@ -203,7 +203,7 @@
     ]
   },
   "orw-forwarding": {
-    "context": "ORW uses awake receivers to forward packets opportunistically in a duty-cycled network. The demo admits an awake receiver only when its frozen rank decreases, and exercises duplicate forwarding when relays fail to overhear one another.",
+    "context": "A battery-powered device can sleep to save energy, but that means it may miss a packet meant for it. Here, any neighbor that is already awake and can move the packet closer to its destination may forward it. This can avoid waiting for one particular relay. The demo is based on Ghadimi and colleagues’ opportunistic routing paper and shows what happens when two relays both try to help.",
     "sources": [
       {
         "label": "Ghadimi et al., Opportunistic Routing in Low Duty-Cycle Wireless Sensor Networks (2014)",
@@ -212,7 +212,7 @@
     ]
   },
   "beacon-etx": {
-    "context": "ETX uses forward and reverse delivery ratios to estimate the expected transmissions for an acknowledged link. The demo exposes the two directional probe ratios and ages their observations separately.",
+    "context": "A wireless link can work well in one direction and poorly in the other. In this demo, devices send small test messages and compare how many get through each way. That helps a routing protocol judge how many attempts a data packet and its acknowledgment may take. The idea comes from De Couto and colleagues’ Expected Transmission Count (ETX) paper.",
     "sources": [
       {
         "label": "De Couto, Aguayo, Bicket, and Morris, A High-Throughput Path Metric for Multi-Hop Wireless Routing (2003)",
@@ -221,7 +221,7 @@
     ]
   },
   "bcp-collection": {
-    "context": "BCP makes hop-by-hop collection decisions from queue differentials and link costs. The demo uses fresh advertised backlogs, an ETX penalty, and a common link rate to exercise that decision in a diamond topology.",
+    "context": "A device sending sensor readings can choose a different neighbor for each packet as radio conditions and queues change. It compares its own backlog with each neighbor’s and also considers the quality of the radio link. This helps it steer traffic away from crowded routes. Based on Moeller and colleagues’ Backpressure Collection Protocol paper, the demo shows how changes in link quality and queues can shift the choice between two relays.",
     "sources": [
       {
         "label": "Moeller, Sridharan, Krishnamachari, and Gnawali, Routing Without Routes (2010)",
