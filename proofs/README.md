@@ -1,6 +1,6 @@
 # Lean verification roadmap
 
-Start with the versioned flood's receive path. The properties below are proof targets for the Rust port.
+The Rust port has seven proof milestones. Their checked results and remaining assumptions are recorded below and in each protocol's verification notes.
 
 - **Single-node correctness** covers the full behavior of an extracted handler for every input and every well-formed initial state. A local history theorem can also describe what that node retains after any sequence of events.
 - **Global theorems** describe a network of nodes running those handlers. Agreement, conditional delivery, and a bound on aggregate broadcast requests each need their own trace statement and assumptions.
@@ -30,6 +30,8 @@ The [flood-and-majority milestone](Consensus/README.md) covers vote accounting, 
 The [AODV milestone](Aodv/README.md) covers local routing rules and loop freedom for authentic advertisement histories.
 
 For each protocol verification milestone, record wall-clock time for target selection, Rust preparation and extraction, local Lean correspondence, global proofs, simulator regressions, and CI validation. Distinguish overlapping work, runner time, and environment disruptions. Use the same phases when comparing examples.
+
+The [verification timings](verification-timings.md) record the first seven milestones.
 
 ## Network model and extraction
 
@@ -85,10 +87,12 @@ Check the empty network, repeated publication, stale arrival after a newer updat
 - Use a reference trace model to compare the simulator's delivery and action accounting. Each accepted delivery must originate in an earlier send, preserve bytes and sender, and respect the configured topology. A broadcast log entry must count the request once regardless of the number of deliveries.
 - Treat the ESP-NOW boundary as an integration obligation. Check callback serialization, FFI layout, buffer lifetime, timer units, peer mapping, and error handling. Run the same packet and timer traces on the host simulator and against a C stub, then exercise real ESP32-C3 boards. Report requested actions, transmission attempts, and delivered packets as separate quantities.
 
-## Order of work
+## Milestone order
 
-1. Extract and prove the flood's production byte-to-action handler and wire-format theorem.
-2. Prove the single-node maximum-version history theorem across reception and publication.
-3. Lift the local results to network agreement and conditional delivery. Reproduce the \(N\)-broadcast bound and run the duplicate-forward negative control.
-4. Reuse the trace model for Echo and two-phase commit. Prove the leader and vote aggregation invariants and capture the loss and tie counterexamples. Verify Hello alongside the shared codec checks.
-5. Prove AODV's local route and cache invariants, then determine whether the implementation maintains the next-hop ranking invariant needed for a global loop-freedom theorem.
+1. Versioned flooding
+2. Echo
+3. Two-phase commit
+4. Hello
+5. Leader election
+6. Flood-and-majority
+7. AODV-style route discovery
