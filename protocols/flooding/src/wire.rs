@@ -21,16 +21,17 @@ pub fn header(origin: u8, version: u32) -> [u8; HEADER] {
 }
 
 pub fn decode(bytes: &[u8]) -> Option<Snapshot<'_>> {
-    let [UPDATE, origin, a, b, c, d, value @ ..] = bytes else {
+    if bytes.len() < HEADER || bytes.len() > HEADER + MAX_VALUE_LEN {
         return None;
-    };
-    if *origin < b'A' || *origin > b'Z' || value.len() > MAX_VALUE_LEN {
+    }
+    let origin = bytes[1];
+    if bytes[0] != UPDATE || origin < b'A' || origin > b'Z' {
         return None;
     }
     Some(Snapshot {
-        origin: *origin,
-        version: u32::from_le_bytes([*a, *b, *c, *d]),
-        value,
+        origin,
+        version: u32::from_le_bytes([bytes[2], bytes[3], bytes[4], bytes[5]]),
+        value: &bytes[HEADER..],
     })
 }
 

@@ -24,6 +24,10 @@ cd "$root"
 "$aeneas" -backend lean -split-files -dest "$root/proofs" \
     -subdir Flooding/Generated -namespace Flooding.Generated "$generated/flooding.llbc"
 grep -q 'def .*handle_frame' "$generated/Funs.lean"
+if grep -En '\b(sorry|admit)\b' "$generated/"*.lean; then
+    echo 'Extraction left unverified declarations' >&2
+    exit 1
+fi
 
 if [[ ${2:-} == --extract-only ]]; then
     exit 0
