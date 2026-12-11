@@ -2,91 +2,11 @@
 
 use protocol_api::{Action, Event, NodeId, Protocol};
 
+mod transition;
+
+use transition::{Rank, Reply, Request, RequestKey, SEEN_CAPACITY};
+
 const DISCOVER: u8 = 0;
-const RREQ: u8 = 1;
-const RREP: u8 = 2;
-const SEEN_CAPACITY: usize = 32;
-const MAX_HOPS: u8 = NodeId::COUNT as u8 - 1;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct RequestKey {
-    origin: NodeId,
-    dest: NodeId,
-    seq: u16,
-    id: u16,
-}
-
-#[derive(Clone, Copy)]
-struct Request {
-    key: RequestKey,
-    hops: u8,
-}
-
-impl Request {
-    fn decode(bytes: &[u8]) -> Option<Self> {
-        let [RREQ, origin, dest, seq_lo, seq_hi, id_lo, id_hi, hops] = *bytes else {
-            return None;
-        };
-        Some(Self {
-            key: RequestKey {
-                origin: NodeId::from_byte(origin)?,
-                dest: NodeId::from_byte(dest)?,
-                seq: u16::from_le_bytes([seq_lo, seq_hi]),
-                id: u16::from_le_bytes([id_lo, id_hi]),
-            },
-            hops,
-        })
-    }
-
-    fn encode(self) -> [u8; 8] {
-        let [seq_lo, seq_hi] = self.key.seq.to_le_bytes();
-        let [id_lo, id_hi] = self.key.id.to_le_bytes();
-        [
-            RREQ,
-            self.key.origin.byte(),
-            self.key.dest.byte(),
-            seq_lo,
-            seq_hi,
-            id_lo,
-            id_hi,
-            self.hops,
-        ]
-    }
-}
-
-#[derive(Clone, Copy)]
-struct Reply {
-    dest: NodeId,
-    seq: u16,
-    origin: NodeId,
-    hops: u8,
-}
-
-impl Reply {
-    fn decode(bytes: &[u8]) -> Option<Self> {
-        let [RREP, dest, seq_lo, seq_hi, origin, hops] = *bytes else {
-            return None;
-        };
-        Some(Self {
-            dest: NodeId::from_byte(dest)?,
-            seq: u16::from_le_bytes([seq_lo, seq_hi]),
-            origin: NodeId::from_byte(origin)?,
-            hops,
-        })
-    }
-
-    fn encode(self) -> [u8; 6] {
-        let [seq_lo, seq_hi] = self.seq.to_le_bytes();
-        [
-            RREP,
-            self.dest.byte(),
-            seq_lo,
-            seq_hi,
-            self.origin.byte(),
-            self.hops,
-        ]
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Route {
@@ -123,19 +43,26 @@ impl Aodv {
     }
 
     fn remember(&mut self, key: RequestKey) -> bool {
-        if self.seen.contains(&Some(key)) {
+        if self
+            .seen
+            .iter()
+            .flatten()
+            .any(|&seen| transition::same_request(seen, key))
+        {
             return false;
         }
         self.seen[self.seen_next] = Some(key);
-        self.seen_next = (self.seen_next + 1) % SEEN_CAPACITY;
+        self.seen_next = transition::next_seen_slot(self.seen_next);
         true
     }
 
     fn update_route(&mut self, dest: NodeId, next: NodeId, seq: u16, hops: u8) {
         let route = &mut self.routes[dest.index()];
-        if dest != self.id
-            && route.is_none_or(|old| seq > old.seq || (seq == old.seq && hops < old.hops))
-        {
+        let old = route.map(|route| Rank {
+            seq: route.seq,
+            hops: route.hops,
+        });
+        if transition::permits_route(self.id.byte(), dest.byte(), old, Rank { seq, hops }) {
             *route = Some(Route { next, seq, hops });
         }
     }
@@ -144,49 +71,52 @@ impl Aodv {
         if dest == self.id {
             return;
         }
-        let Some(id) = self.request_id.checked_add(1) else {
+        let Some(id) = transition::next_request_id(self.request_id) else {
             return;
         };
         self.request_id = id;
         self.seq = self.seq.saturating_add(1);
         let key = RequestKey {
-            origin: self.id,
-            dest,
+            origin: self.id.byte(),
+            dest: dest.byte(),
             seq: self.seq,
             id,
         };
         emit(Action::Report(format_args!("route discovery -> {dest}")));
-        emit(Action::Broadcast(&Request { key, hops: 0 }.encode()));
+        emit(Action::Broadcast(&transition::encode_request(Request { key, hops: 0 })));
     }
 
     fn request(&mut self, from: NodeId, mut request: Request, emit: &mut dyn FnMut(Action<'_>)) {
-        let RequestKey {
-            origin, dest, seq, ..
-        } = request.key;
-        if origin == self.id
-            || origin == dest
-            || request.hops >= MAX_HOPS
-            || !self.remember(request.key)
-        {
+        let key = request.key;
+        let next_hops = transition::request_hops(self.id.byte(), key.origin, key.dest, request.hops);
+        let Some(hops) = next_hops else {
+            return;
+        };
+        let origin = NodeId::from_byte(key.origin);
+        let dest = NodeId::from_byte(key.dest);
+        let (Some(origin), Some(dest)) = (origin, dest) else {
+            return;
+        };
+        if !self.remember(key) {
             return;
         }
-        request.hops += 1;
-        self.update_route(origin, from, seq, request.hops);
+        request.hops = hops;
+        self.update_route(origin, from, key.seq, hops);
         let reply = if dest == self.id {
-            self.seq = self.seq.max(seq.saturating_add(1));
+            self.seq = self.seq.max(key.seq.saturating_add(1));
             Some(Reply {
-                dest,
+                dest: key.dest,
                 seq: self.seq,
-                origin,
+                origin: key.origin,
                 hops: 0,
             })
         } else {
             self.route(dest)
                 .filter(|route| route.next != from)
                 .map(|route| Reply {
-                    dest,
+                    dest: key.dest,
                     seq: route.seq,
-                    origin,
+                    origin: key.origin,
                     hops: route.hops,
                 })
         };
@@ -194,32 +124,38 @@ impl Aodv {
             if let Some(reverse) = self.route(origin) {
                 emit(Action::Unicast {
                     to: reverse.next,
-                    bytes: &reply.encode(),
+                    bytes: &transition::encode_reply(reply),
                 });
             }
-        } else if request.hops < MAX_HOPS {
-            emit(Action::Broadcast(&request.encode()));
+        } else if transition::can_forward(request.hops) {
+            emit(Action::Broadcast(&transition::encode_request(request)));
         }
     }
 
     fn reply(&mut self, from: NodeId, mut reply: Reply, emit: &mut dyn FnMut(Action<'_>)) {
-        if reply.dest == self.id || reply.dest == reply.origin || reply.hops >= MAX_HOPS {
+        let next_hops = transition::reply_hops(self.id.byte(), reply.origin, reply.dest, reply.hops);
+        let Some(hops) = next_hops else {
             return;
-        }
-        reply.hops += 1;
-        self.update_route(reply.dest, from, reply.seq, reply.hops);
-        if reply.origin == self.id {
-            if let Some(route) = self.route(reply.dest) {
+        };
+        let origin = NodeId::from_byte(reply.origin);
+        let dest = NodeId::from_byte(reply.dest);
+        let (Some(origin), Some(dest)) = (origin, dest) else {
+            return;
+        };
+        reply.hops = hops;
+        self.update_route(dest, from, reply.seq, hops);
+        if origin == self.id {
+            if let Some(route) = self.route(dest) {
                 emit(Action::Report(format_args!(
                     "route to {} via {}, hops={}",
-                    reply.dest, route.next, route.hops
+                    dest, route.next, route.hops
                 )));
             }
-        } else if reply.hops < MAX_HOPS {
-            if let Some(reverse) = self.route(reply.origin).filter(|route| route.next != from) {
+        } else if transition::can_forward(reply.hops) {
+            if let Some(reverse) = self.route(origin).filter(|route| route.next != from) {
                 emit(Action::Unicast {
                     to: reverse.next,
-                    bytes: &reply.encode(),
+                    bytes: &transition::encode_reply(reply),
                 });
             }
         }
@@ -242,9 +178,9 @@ impl Protocol for Aodv {
                 }
             }
             Event::Receive { from, bytes } if from != self.id => {
-                if let Some(request) = Request::decode(bytes) {
+                if let Some(request) = transition::decode_request(bytes) {
                     self.request(from, request, emit);
-                } else if let Some(reply) = Reply::decode(bytes) {
+                } else if let Some(reply) = transition::decode_reply(bytes) {
                     self.reply(from, reply, emit);
                 }
             }

@@ -6,6 +6,7 @@ import sys
 
 
 PROOF_TARGETS = {
+    "aodv": "proofs/Aodv/",
     "consensus": "proofs/Consensus/",
     "echo": "proofs/Echo/",
     "flooding": "proofs/Flooding/",

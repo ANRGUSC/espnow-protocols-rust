@@ -1,5 +1,5 @@
 name = "espnow-proofs"
-defaultTargets = ["Flooding", "Echo", "TwoPhaseCommit", "Hello", "LeaderElection", "Consensus"]
+defaultTargets = ["Flooding", "Echo", "TwoPhaseCommit", "Hello", "LeaderElection", "Consensus", "Aodv"]
 
 [[require]]
 name = "aeneas"
@@ -30,3 +30,7 @@ globs = ["LeaderElection.+"]
 [[lean_lib]]
 name = "Consensus"
 globs = ["Consensus.+"]
+
+[[lean_lib]]
+name = "Aodv"
+globs = ["Aodv.+"]

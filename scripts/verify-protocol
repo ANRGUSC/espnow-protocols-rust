@@ -8,6 +8,7 @@ if [[ $# -lt 1 || $# -gt 2 || (${2:-} != '' && ${2:-} != --extract-only && ${2:-
 fi
 
 case "$1" in
+    aodv) module=Aodv; entry=permits_route ;;
     consensus) module=Consensus; entry=majority ;;
     echo) module=Echo; entry=receive ;;
     flooding) module=Flooding; entry=handle_frame ;;
