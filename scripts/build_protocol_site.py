@@ -239,7 +239,7 @@ def home(protocols, revision):
 <div class="card-actions">{href(route, "Explore protocol")} {href(rust, "Rust example folder")} {href(lean, "Lean proof folder")}</div></div>
 </article>""")
     return document(title, "./", f"""<section class="hero"><h1>{escape(title)}</h1>
-<p>Explore how a wireless protocol behaves, then inspect what its proofs guarantee. Step through a message exchange, choose a claim, and follow it from plain English to the Rust implementation and exact Lean theorem. See which assumptions the result needs, what the simulator tests, and where the guarantee ends.</p>
+<p>Explore how a wireless protocol implemented in Rust on an ESP-32 device behaves, then inspect what its proofs guarantee. Step through a message exchange, choose a claim, and follow it from plain English to the Rust implementation and exact Lean theorem. See which assumptions the result needs, what the simulator tests, and where the guarantee ends.</p>
 <p>{href(REPO, "Main repository")}</p></section>
 <section aria-labelledby="catalog"><h2 id="catalog">Explore the protocols</h2><div class="protocol-grid">{"".join(cards)}</div></section>
 <p class="source-list after-catalog">{href(source_url(revision, "examples/firmware"), "Shared firmware example")} · {href(source_url(revision, "sim"), "Host simulator")}</p>""")
