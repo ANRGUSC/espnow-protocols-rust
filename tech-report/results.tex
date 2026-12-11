@@ -1,4 +1,9 @@
-\section{Versioned flooding}
+\section{Two proof case studies}
+
+Flooding and Echo expose two different proof obligations. The flood bound follows from a monotone local watermark. Echo's root report requires an argument about the provenance of replies throughout a component.
+
+\subsection{Versioned flooding}
+\label{sec:floodcase}
 
 A flood frame contains a tag, an origin in A through Z, a four-byte little-endian version, and up to 32 payload bytes. The origin is separate from the immediate sender. The handler accepts the first valid snapshot, including version zero, and advances thereafter only on a strictly greater version. It installs the new snapshot and returns one broadcast request. Invalid frames, equal versions, and older versions leave state unchanged and emit no request.
 
@@ -11,28 +16,33 @@ Let \(B_{i,v}(\tau)\) be the number of broadcast requests for version \(v\) made
 \]
 The bound includes the publisher's initial request. Delay, loss, duplication, and reordering can change the number of deliveries without violating it. Conditional propagation requires a delivered path of eligible forwards for the highest version. If an intermediate node already advanced to that version, an earlier broadcast can supply the next eligible delivery. All nodes that process that highest version converge under the unique-payload premise. A reboot can erase the state's version watermark, so a persistent watermark or an epoch would require an additional argument. The Rust-linked result appears as \code{rust\_broadcast\_bound} in the Flooding proof library.
 
-\section{Echo}
+\subsection{Echo}
+\label{sec:echocase}
 
 The start timer at A initiates a single run. A non-root joins on its first valid EXPLORE from a configured neighbor, selects that neighbor as its parent, and explores its other configured neighbors. A duplicate EXPLORE from the selected parent is silent. An EXPLORE across a non-parent edge elicits REJECT. ECHO and REJECT can each discharge one outstanding wait from their immediate sender. Only ECHO records a child. Once the wait set is empty, a non-root requests ECHO to its parent and A reports completion. An EXPLORE frame is \code{[1,0]}. ECHO and REJECT use tags 2 and 3 respectively, followed by the sender byte. There is no run identifier.
 
-The extracted production decision code covers reception, the start and finish predicates, and frame construction. The executable trace model tracks wait sets, parents, and emitted actions. Local trace invariants establish that a joined node keeps its parent, a reply can be consumed only while its peer is pending, and a node emits at most one terminal action. A duplicate across a non-parent edge can still elicit another REJECT. Thus a total-request bound for Echo would need to account for such deliveries separately. The causal model uses a finite sequence of events with fixed symmetric neighbor configuration and fresh initial state. Authenticity means that each receive refers to an earlier send from the named source to the same destination with the same bytes. The model admits arbitrary delay, duplication, and loss. Forged inputs to the local decoder can still be tested, while forged deliveries and traffic from earlier runs are outside the network guarantees.
+The extracted production decision code covers reception, the start and finish predicates, and frame construction. The executable trace model tracks wait sets, parents, and emitted actions. Local trace invariants establish that a joined node keeps its parent, a reply can be consumed only while its peer is pending, and a node emits at most one terminal action. A duplicate across a non-parent edge can still elicit another REJECT. A total-request bound would therefore need to account for those deliveries. The causal model uses a finite sequence of events with fixed symmetric neighbor configuration and fresh initial state. Authenticity means that each receive refers to an earlier send from the named source to the same destination with the same bytes. The model admits arbitrary delay, duplication, and loss. Forged inputs to the local decoder can still be tested, while forged deliveries and traffic from earlier runs are outside the network guarantees.
 
-Each joined non-root has a parent that joined earlier, which prevents cycles and gives a chain to A. Consumption of ECHO implies that the sender chose this recipient as its parent and had completed. The child record corresponds exactly to a consumed ECHO. A's report establishes that A completed. Its actual children supplied ECHO, and the same argument applies down the parent tree. A completed node also has evidence of participation from its configured non-parent neighbors. Together the facts give participation and completion throughout A's configured component.
+Let \(G\) be the configured neighbor graph, let \(\tau\) be an authentic finite execution, and let \(\mathrm{Reach}_{G}(A)\) be the component reachable from the root A. Each joined non-root has a parent that joined earlier, which prevents cycles and gives a chain to A. Consumption of ECHO implies that the sender chose this recipient as its parent and had completed. The child record corresponds exactly to a consumed ECHO. A's report establishes that A completed. Its actual children supplied ECHO, and the same argument applies down the parent tree. A completed node also has evidence of participation from its configured non-parent neighbors. Together these facts relate a root report to the state of every reachable node.
 \[
  \mathrm{Complete}_{\tau}(A)
  \quad\Longrightarrow\quad
  \forall i\in\mathrm{Reach}_{G}(A),\
  \mathrm{Joined}_{\tau}(i)\ \land\ \mathrm{Complete}_{\tau}(i).
 \]
-Here \(G\) is the configured graph and \(\tau\) is an authentic finite execution. The rooted-tree and completion arguments use the final state derived from the event list. The checked Rust correspondence replays each local receive and timer with extracted Rust decisions and their Lean action interpretation. The Rust-linked report and service results appear as \code{rust\_network\_report\_sound} and \code{rust\_network\_serviced\_completes} in the Echo proof library \cite{echolean}.
+The implication refers to the final state of the recorded execution. The checked Rust correspondence replays each local receive and timer with extracted Rust decisions and their Lean action interpretation. The Rust-linked report and service results appear as \code{rust\_network\_report\_sound} and \code{rust\_network\_serviced\_completes} in the Echo proof library \cite{echolean}.
 
-Conditional progress follows by first extending participation along configured links with serviced EXPLORE requests. Completion then follows in reverse join order. Later-joining children can finish first, and their ECHOs and the cross-edge REJECTs resolve the parent waits. An operational sufficient condition is that the finite prefix contains the root start timer and a matching later receive for every wire send it records. The Lean trace examples replay two nodes with the same outward EXPLORE and differ only in whether the leaf's ECHO arrives. When the ECHO is lost, the leaf completes and A remains waiting. Connectivity alone does not guarantee completion for this implementation.
+Conditional progress follows by first extending participation along configured links with serviced EXPLORE requests. Completion then follows in reverse join order. Later-joining children can finish first, and their ECHOs and the cross-edge REJECTs resolve the parent waits. An operational sufficient condition is that the finite prefix contains the root start timer and a matching later receive for every wire send it records. The Lean trace examples replay two nodes with the same outward EXPLORE and differ only in whether the leaf's ECHO arrives. When the ECHO is lost, the leaf completes and A remains waiting. This run shows why the progress theorem premises the service of return messages.
 
-\section{Evaluation and reproduction}
-\subsection{Deterministic traces and mutation checks}
 
-Table~\ref{tab:witnesses} records host regression assertions. The selected inputs are synthetic schedules that exercise proof obligations. They test protocol-visible behavior and virtual time, and supply reproducible evidence for representative event sequences.
-The recorded host check at revision \code{f71ae58} passed the workspace tests, including the protocol regressions below, and built the RISC-V archive. A separate job in the same workflow linked the default Flooding firmware configuration in ESP-IDF. Physical-board trials remain future work \cite{suiterust}.
+\section{Evaluation and reproducibility}
+
+\subsection{Behavioral tests, firmware builds, and proof controls}
+The evaluation has three kinds of evidence. Host replay compares protocol observations on specified schedules. A firmware build establishes that the selected Rust library and runtime link for the ESP32-C3 target. A Lean job checks the translated decision and its stated theorems. We report the results at those respective boundaries.
+
+We implemented the later cohort in Python, then C, then Rust \cite{cohortpython,cohortc,cohortrust}. Its fixture interface fixes initial states, ordered events, logical timestamps, normalized frames, and any injected choices. A successful comparison matches ordered actions and final observations. The 15 fixture files pin 44 cases by digest, including loss, duplicates, stale callbacks, and capacity boundaries. Some native wire representations differ across these implementations. Mixed-language radio interoperability would require checking the encoders and decoders with a common wire format. Simulator time measures event order and scheduled delay.
+
+All 22 protocol jobs passed on the pinned Rust integration revision \code{461fbac} and again on \code{main} at \code{a9a6aee}. The same revision pairs have passing Rust host checks and all 22 firmware configurations. The C integration linked the 15 new ESP32-C3 examples \cite{cohortc,cohortfinal,maincohort}. The 15 new \code{Check.lean} files name 110 distinct audited declarations, counting each fully qualified name once. That inventory includes independent model lemmas and Rust correspondence results. The original seven had an earlier proof and host baseline at \code{f71ae58}, including a linked Flooding firmware build \cite{suitelean,suiterust}. Table~\ref{tab:witnesses} records those original simulator witnesses. Section~\ref{sec:catalog} describes the corresponding observations for the later additions.
 
 \begin{table}[htbp]
 \centering\small
@@ -103,7 +113,34 @@ AODV-style discovery & 20 & 24 & 84 & 11 & 25 \\
 \end{tabularx}
 \end{table}
 
-\subsection{Measurements for a full evaluation}
+
+\subsection{Timing the 15 additions}
+
+The later cohort used a common start clock before setup. Local command receipts report monotonic elapsed time. GitHub Actions timestamps give per-step durations at one-second resolution. Table~\ref{tab:cohort-timing} separates Mathlib preparation, Aeneas cache handling, extraction, direct Lean, the linked check, and mutation. Mutation includes the intended test failure, fresh extraction and the intended proof failure, followed by restoration checks. All 15 new mutations passed those controls. The earlier mutation jobs also rejected seven changed Rust decisions. The earliest Flooding control exercised the proof failure, and Echo through AODV included host regression controls \cite{suitelean,cohortfinal}.
+
+From cohort start, the Python main-branch host checks finished after 9~min~32~s, the C topic-branch host and firmware checks after 17~min~23~s, and the initial Rust topic-branch host and firmware checks after 27~min~54~s. The first full Lean attempt finished after 41~min~31~s and exposed extraction limitations and failed correspondence checks. The first green full run finished after 54~min~22~s and took 7~min~22~s from workflow start \cite{cohortfinal}. The stages overlap because local work could proceed after behavioral tests and push while CI was running. Per-job times describe the tools on one runner. Milestone times include parallel work and tool waits. Hands-on effort and unrecorded local times are unavailable.
+
+\input{cohort-timing}
+
+\subsection{Reproducing a result}
+
+The \href{https://github.com/ANRGUSC/espnow-protocols-rust/blob/a9a6aee5b0c556bce28383d431196749e997e8b4/docs/cohort/verification-matrix.json}{verification matrix}
+and \href{https://github.com/ANRGUSC/espnow-protocols-rust/blob/a9a6aee5b0c556bce28383d431196749e997e8b4/docs/cohort/integration-receipts.json}{CI receipts}
+identify the fixture digests, pinned implementations, checked theorem names, and individual jobs. The following commands reproduce one representative path. Run the first command in PyWiSim, the second in the C repository, and the remaining commands in the Rust repository.
+
+\begin{verbatim}
+python3 -B -m examples.cohort.replay bcp-collection
+python3 host_sim/cohort_check.py --only bcp-collection --output /tmp/bcp
+cargo test --locked -p bcp-collection
+cargo run --locked -p espnow-sim -- bcp-collection
+bash scripts/verify-protocol bcp-collection
+\end{verbatim}
+
+The verification script uses the pinned Linux toolchain. The recorded setup uses Lean 4.36.0, Aeneas revision \code{0a8562f}, and Charon's 25 November 2026 Rust nightly. Extraction selects the ESP32-C3 target. To check the whole workspace, run \code{cargo test --locked --workspace}. The simulator and verifier accept the route slug shown on each Protocol Rosetta detail page. The public catalog links each scenario to its exact Lean signature, implementation, and background reading.
+
+\section{Deployment scope and future measurements}
+
+Software events and physical delivery have distinct measurement boundaries. The study has host replays and firmware builds for the documented configurations. Physical boards were outside the experimental campaign. Table~\ref{tab:measurements} gives the measurements and designs needed to extend the evidence. Retaining raw event logs, build identities, topology, seeds, and packet schedules would make a board trace comparable to a simulator trace.
 
 \begin{table}[htbp]
 \centering\small
@@ -120,28 +157,11 @@ Board cost and conformance & Firmware size, RAM, queue drops, radio transmission
 \end{tabularx}
 \end{table}
 
-Table~\ref{tab:measurements} separates behavior at the protocol, runtime, and radio layers. For a reproducible comparison retain raw event logs, topology, seeds, packet schedules, and tool pins. The deterministic witnesses in Table~\ref{tab:witnesses} are suitable for evaluating regression detection. The proposed sweeps and board experiments would address performance and physical delivery.
 
-\medskip
-\noindent\begin{minipage}{\linewidth}
-\paragraph{Reproduce the examples.}
-From the Rust repository root, run the simulator and workspace tests, then the relevant verification target \cite{rustrepo}. Replace \code{flooding} with \code{echo}, \code{two-phase-commit}, \code{hello}, \code{leader-election}, \code{consensus}, or \code{aodv}.
-\begin{verbatim}
-cargo run --locked -p espnow-sim -- flooding
-cargo test --locked --workspace
-bash scripts/verify-protocol flooding
-\end{verbatim}
-The proof commands use Linux, Elan, Rustup, and the pinned tools. The recorded setup uses Lean 4.36.0, Aeneas revision \code{0a8562f}, and Charon's 25 November 2026 Rust nightly. Extraction selects the ESP32-C3 target. The repository pins dependency revisions and release hashes.
-\end{minipage}
 
-\input{cohort}
 
-\section{Conclusions and deployment obligations}
+The deployment questions vary by protocol family. In Echo, service of both directions and isolation between invocations determine whether the root can finish a fresh run. In CoAP-style transport a retained request identity protects against duplicate effects only during its stated lifetime. Two-phase commit needs durable votes and decisions for restart recovery. FTSP needs timestamp error measurements and an argument relating them to the fit premises. For CTP, ORW, and BCP, the current proofs characterize rank, forwarding, or accounting at specific boundaries. Adaptation, field delivery, and throughput require service and workload models of their own.
 
-The initial seven milestones cover different concerns. Hello relates a received greeting to timer and delivery service. AODV-style discovery proves loop freedom for retained route tables. Leader election and flood-and-majority make explicit which inputs a node needs by its local report or decision timer. Two-phase commit shows how a missing vote can block progress even when the recorded decisions satisfy agreement. The second cohort exposes additional assumptions about retention of message identities, FIFO channels, calibration samples, and the custody of packets and copy permissions.
+\section{Conclusion}
 
-The comparison suggests how to choose the next proof interface. The flood's monotonic watermark composes over individual events and yields a request bound independently of how the runtime serves those requests. Echo's completion report is a stronger observation that needs causal information about which sends generated the replies. The runtime-independent design inherited from PyWiSim supports both styles. Keeping the protocol transition reusable lets a new runtime be assessed against its own event and service obligations while preserving the existing theory about the transition.
-
-The C adapter, FFI glue, queue capacity, timer service, and physical radio behavior still need validation at the deployment boundary. For example, the adapter uses nonblocking queue insertion for receive and timer events and can drop an event when the queue is full. In Echo the Rust wrapper's state-set updates and dispatch are covered by simulator regressions, and the replay reflects the extracted decisions and their specified effects. Extending the claims to repeated runs with delayed old packets needs a protocol identity or epoch. Reboot recovery for two-phase commit also needs a durable record of votes and decisions.
-
-Several new examples expose similar refinement boundaries. The snapshot result covers the recording interval of one FIFO channel. A full consistent-cut theorem would also need to connect the Rust FIFO adapter, all local captures, and global completion. The ring proof covers three nodes in the atomic model, while the larger bounded explorations and stale-read fixture characterize other behaviors. The collection proofs depend on actual snapshot ranks or submitted eligible scores. Field measurements and a separate execution model are needed for adaptation, service, and throughput claims. The per-protocol theorem cards record stronger targets and their missing premises or refinement obligations.
+A single Rust transition interface supports 22 runnable demonstrations and several kinds of verification. Monotone state gives request and credit bounds. Authentic event histories explain what reports and deliveries certify. Snapshot, synchronization, and collection show how conclusions change when the runtime supplies stale, unordered, or incomplete information. For each demonstration, the checked statement identifies the premise on which the guarantee depends. The accompanying source links, traces, and receipts let a reader follow that premise through the literature, the implementation, and the experiment.
