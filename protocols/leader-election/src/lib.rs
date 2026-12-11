@@ -2,7 +2,9 @@
 
 use protocol_api::{Action, Event, NodeId, NodeSet, Protocol};
 
-const CANDIDATE: u8 = 1;
+mod transition;
+
+use transition::Candidate;
 const ANNOUNCE: u8 = 0;
 const REPORT: u8 = 1;
 
@@ -43,11 +45,11 @@ impl Protocol for Election {
                 });
             }
             Event::Timer(ANNOUNCE) => {
-                emit(Action::Broadcast(&[
-                    CANDIDATE,
-                    self.id.byte(),
-                    self.priority,
-                ]));
+                let own = Candidate {
+                    origin: self.id.byte(),
+                    priority: self.priority,
+                };
+                emit(Action::Broadcast(&transition::encode(own)));
             }
             Event::Timer(REPORT) => {
                 let (leader, priority) = self.leader();
@@ -55,16 +57,26 @@ impl Protocol for Election {
                     "leader={leader} value={priority}"
                 )));
             }
-            Event::Receive {
-                bytes: [CANDIDATE, origin, priority @ 1..=100],
-                ..
-            } => {
-                if let Some(origin) = NodeId::from_byte(*origin) {
-                    if self.seen.insert(origin) {
-                        self.best = self.best.max((*priority, origin));
-                        emit(Action::Broadcast(&[CANDIDATE, origin.byte(), *priority]));
-                    }
+            Event::Receive { bytes, .. } => {
+                let Some(incoming) = transition::decode(bytes) else {
+                    return;
+                };
+                let Some(origin) = NodeId::from_byte(incoming.origin) else {
+                    return;
+                };
+                let best = Candidate {
+                    origin: self.best.1.byte(),
+                    priority: self.best.0,
+                };
+                let seen = self.seen.contains(origin);
+                let Some(promote) = transition::decide(seen, best, incoming) else {
+                    return;
+                };
+                self.seen.insert(origin);
+                if promote {
+                    self.best = (incoming.priority, origin);
                 }
+                emit(Action::Broadcast(&transition::encode(incoming)));
             }
             _ => {}
         }

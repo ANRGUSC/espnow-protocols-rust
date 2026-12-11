@@ -11,6 +11,7 @@ case "$1" in
     echo) module=Echo; entry=receive ;;
     flooding) module=Flooding; entry=handle_frame ;;
     hello) module=Hello; entry=payload ;;
+    leader-election) module=LeaderElection; entry=decide ;;
     two-phase-commit) module=TwoPhaseCommit; entry=on_frame ;;
     *) echo "Unknown proof target: $1" >&2; exit 2 ;;
 esac
