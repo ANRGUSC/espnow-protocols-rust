@@ -6,6 +6,10 @@
 
 use protocol_api::{Action, Event, NodeId, Protocol};
 
+mod transition;
+
+pub use transition::first_effect;
+
 const MAX_ENTRIES: usize = 32;
 const LIVE_TIMERS: usize = 16;
 const TAG: u8 = 0xd1;
@@ -270,11 +274,16 @@ impl Exchange {
             }
             Frame::Con { mid, value } => {
                 let table = &mut self.received[..self.capacity];
-                if contains(table, peer, mid) {
-                    return Output::Acknowledge {
-                        peer,
-                        mid,
-                        effect: None,
+                let seen = contains(table, peer, mid);
+                if !first_effect(seen, table.iter().any(Option::is_none)) {
+                    return if seen {
+                        Output::Acknowledge {
+                            peer,
+                            mid,
+                            effect: None,
+                        }
+                    } else {
+                        Output::Quiet
                     };
                 }
                 let Some(expires) = now.checked_add(u64::from(self.lifetime)) else {

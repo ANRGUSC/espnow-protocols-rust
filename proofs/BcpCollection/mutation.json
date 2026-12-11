@@ -1,0 +1,7 @@
+{
+  "path": "protocols/bcp-collection/src/selection.rs",
+  "before": "challenger > highest",
+  "after": "challenger >= highest",
+  "test": "score_uses_signed_64_bits_and_selection_prefers_lowest_equal_origin",
+  "proof_error": "Rust BCP choice differs from the Lean specification"
+}

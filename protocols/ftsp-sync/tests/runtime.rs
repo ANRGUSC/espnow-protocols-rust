@@ -23,5 +23,7 @@ fn runtime_uses_simulator_time_for_transmit_and_receive_samples() {
     }
     assert_eq!(follower.samples(), &[(1016, 1000), (2026, 2000)]);
     assert_eq!(follower.estimate(follower.local_at(2501)), Some(2500));
+    assert!(follower.estimate(4026).is_some());
+    assert_eq!(follower.estimate(4027), None);
     assert_eq!(follower.estimate(follower.local_at(5001)), None);
 }

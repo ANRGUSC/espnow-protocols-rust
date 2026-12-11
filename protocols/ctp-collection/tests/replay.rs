@@ -47,3 +47,10 @@ fn runtime_local_injection_at_sink_reports_the_exact_value() {
     });
     assert_eq!(reports, ["deliver D:0 value=43981"]);
 }
+
+#[test]
+fn equal_rank_is_inconsistent_and_requires_repair() {
+    assert!(!ctp_collection::routing::decreasing(100, 100));
+    assert!(ctp_collection::routing::decreasing(101, 100));
+    assert!(!ctp_collection::routing::decreasing(60_001, 100));
+}

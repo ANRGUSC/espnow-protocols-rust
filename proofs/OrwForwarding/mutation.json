@@ -1,0 +1,7 @@
+{
+  "path": "protocols/orw-forwarding/src/transition.rs",
+  "before": "rank < previous_rank",
+  "after": "rank <= previous_rank",
+  "test": "tests::pinned_fixtures",
+  "proof_error": "ORW forwarding gate differs from strict rank descent"
+}

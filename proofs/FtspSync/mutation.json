@@ -1,0 +1,7 @@
+{
+  "path": "protocols/ftsp-sync/src/transition.rs",
+  "before": "age <= holdover",
+  "after": "age < holdover",
+  "test": "runtime_uses_simulator_time_for_transmit_and_receive_samples",
+  "proof_error": "Rust FTSP holdover guard differs from the Lean specification"
+}

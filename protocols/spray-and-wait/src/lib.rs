@@ -6,13 +6,17 @@
 
 use protocol_api::{Action, Event, NodeId, NodeSet, Protocol};
 
+mod transition;
+
+pub use transition::grant_half;
+
 const TAG: u8 = 0xd5;
 
 pub const fn split(held: u8) -> Option<(u8, u8)> {
     if held < 2 {
         return None;
     }
-    let grant = held / 2;
+    let grant = grant_half(held);
     Some((held - grant, grant))
 }
 

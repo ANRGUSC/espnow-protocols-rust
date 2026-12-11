@@ -1,0 +1,7 @@
+{
+  "path": "protocols/sixp-schedule/src/transition.rs",
+  "before": "offer_slot == slot && offer_channel == channel",
+  "after": "offer_slot == slot && (offer_channel == offer_channel || channel == 0)",
+  "test": "confirm_with_wrong_channel_is_ignored",
+  "proof_error": "6P confirmation guard differs from the offered cell"
+}

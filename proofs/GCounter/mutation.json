@@ -1,0 +1,7 @@
+{
+  "path": "protocols/g-counter/src/transition.rs",
+  "before": "offered > current",
+  "after": "offered < current",
+  "test": "pinned_pywi_sim_fixtures",
+  "proof_error": "Rust G-counter merge differs from the Lean specification"
+}

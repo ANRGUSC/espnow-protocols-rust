@@ -1,0 +1,7 @@
+{
+  "path": "protocols/trickle/src/transition.rs",
+  "before": "c < k",
+  "after": "c <= k",
+  "test": "pinned_pywi_sim_fixtures",
+  "proof_error": "Rust Trickle redundancy gate differs from the Lean specification"
+}

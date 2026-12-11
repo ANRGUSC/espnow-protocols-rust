@@ -16,9 +16,19 @@ pub fn page_crc(bytes: &[u8]) -> u16 {
 }
 
 pub fn page_ready(present: u8, length: u8, actual_crc: u16, expected_crc: u16) -> bool {
-    length > 0 && length <= 4 && present == (1 << length) - 1 && actual_crc == expected_crc
+    contains_every_index(present, length) && actual_crc == expected_crc
 }
 
 pub fn all_pages_ready(validated: u8, pages: u8) -> bool {
-    pages > 0 && pages <= 4 && validated == (1 << pages) - 1
+    contains_every_index(validated, pages)
+}
+
+fn contains_every_index(mask: u8, count: u8) -> bool {
+    match count {
+        1 => mask == 1,
+        2 => mask == 3,
+        3 => mask == 7,
+        4 => mask == 15,
+        _ => false,
+    }
 }

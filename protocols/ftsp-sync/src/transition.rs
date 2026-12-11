@@ -16,13 +16,8 @@ pub fn accepts_spacing(previous_local: i64, previous_root: i64, local: i64, root
         && root > previous_root
 }
 
-pub fn holdover_fresh(local: i64, last: i64, holdover: i64) -> bool {
-    local >= 0
-        && local <= MAX_TICK
-        && last >= 0
-        && last <= local
-        && holdover >= 0
-        && local - last <= holdover
+pub fn holdover_fresh(age: u32, holdover: u32) -> bool {
+    age <= holdover
 }
 
 pub fn slope_supported(slope: i64, denominator: i64) -> bool {

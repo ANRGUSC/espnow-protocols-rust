@@ -15,6 +15,21 @@ case "$1" in
     hello) module=Hello; entry=payload ;;
     leader-election) module=LeaderElection; entry=decide ;;
     two-phase-commit) module=TwoPhaseCommit; entry=on_frame ;;
+    coap-confirmable) module=CoapConfirmable; entry=first_effect ;;
+    trickle) module=Trickle; entry=permits ;;
+    tag-aggregation) module=TagAggregation; entry=admits_child ;;
+    g-counter) module=GCounter; entry=merge_word ;;
+    spray-and-wait) module=SprayAndWait; entry=grant_half ;;
+    paged-dissemination) module=PagedDissemination; entry=page_ready ;;
+    ctp-collection) module=CtpCollection; entry=decreasing ;;
+    distributed-snapshot) module=DistributedSnapshot; entry=records_crossing ;;
+    stabilizing-ring) module=StabilizingRing; entry=next_register ;;
+    push-sum) module=PushSum; entry=split ;;
+    ftsp-sync) module=FtspSync; entry=holdover_fresh ;;
+    sixp-schedule) module=SixpSchedule; entry=matching_confirm ;;
+    orw-forwarding) module=OrwForwarding; entry=forward_eligible ;;
+    beacon-etx) module=BeaconEtx; entry=expected ;;
+    bcp-collection) module=BcpCollection; entry=improves ;;
     *) echo "Unknown proof target: $1" >&2; exit 2 ;;
 esac
 if [[ ${2:-} == --module ]]; then

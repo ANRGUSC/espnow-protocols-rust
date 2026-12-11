@@ -1,0 +1,7 @@
+{
+  "path": "protocols/beacon-etx/src/window.rs",
+  "before": "offset < 20",
+  "after": "offset <= 20",
+  "test": "replays_directional_probe_cases",
+  "proof_error": "Rust beacon window differs from the Lean specification"
+}

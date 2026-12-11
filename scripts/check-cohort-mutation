@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+protocol=${1:?pass a cohort protocol}
+module=$(bash scripts/verify-protocol "$protocol" --module)
+manifest="proofs/$module/mutation.json"
+logs=${RUNNER_TEMP:?set RUNNER_TEMP}/cohort-mutation-$protocol
+mkdir -p "$logs"
+
+mapfile -t metadata < <(python3 - "$manifest" "$protocol" "$logs/original" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+record = json.loads(Path(sys.argv[1]).read_text())
+source = Path(record["path"])
+expected_root = (Path("protocols") / sys.argv[2] / "src").resolve()
+if not source.resolve().is_relative_to(expected_root):
+    raise SystemExit("mutation must target the selected protocol's production source")
+original = source.read_bytes()
+before, after = record["before"].encode(), record["after"].encode()
+if not before or before == after or original.count(before) != 1:
+    raise SystemExit("mutation must alter one unique production rule")
+backup = Path(sys.argv[3])
+backup.write_bytes(original)
+print(source)
+print(record["test"])
+print(record["proof_error"])
+source.write_bytes(original.replace(before, after, 1))
+PY
+)
+if [[ ${#metadata[@]} -ne 3 ]]; then
+    echo 'Invalid cohort mutation record' >&2
+    exit 1
+fi
+
+source=${metadata[0]}
+test_name=${metadata[1]}
+proof_error=${metadata[2]}
+restore_source() { cp -- "$logs/original" "$source"; }
+trap restore_source EXIT
+
+if cargo test --locked -p "$protocol" "$test_name" -- --exact > "$logs/host-mutant.log" 2>&1; then
+    echo "Mutant unexpectedly passed its Rust regression: $test_name" >&2
+    exit 1
+fi
+grep -F "test $test_name ... FAILED" "$logs/host-mutant.log"
+bash scripts/verify-protocol "$protocol" --extract-only > "$logs/extract-mutant.log" 2>&1
+if (cd proofs && lake build "$module") > "$logs/lean-mutant.log" 2>&1; then
+    echo "Mutant unexpectedly passed Lean: $module" >&2
+    exit 1
+fi
+grep -F "$proof_error" "$logs/lean-mutant.log"
+
+restore_source
+cargo test --locked -p "$protocol" "$test_name" -- --exact > "$logs/host-restored.log" 2>&1
+grep -F "test $test_name ... ok" "$logs/host-restored.log"
+bash scripts/verify-protocol "$protocol" --extract-only > "$logs/extract-restored.log" 2>&1
+(cd proofs && lake build "$module") > "$logs/lean-restored.log" 2>&1

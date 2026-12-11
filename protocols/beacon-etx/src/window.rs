@@ -4,6 +4,10 @@ pub const WINDOW: u16 = 20;
 pub const SCALE: u32 = 100;
 const MASK: u32 = (1 << WINDOW) - 1;
 
+pub fn in_window(offset: u16) -> bool {
+    offset < 20
+}
+
 pub fn expected(end: u16) -> u8 {
     if end < WINDOW {
         end as u8 + 1
@@ -15,7 +19,7 @@ pub fn expected(end: u16) -> u8 {
 pub fn window_after(high: u16, bits: u32, sequence: u16) -> (u16, u32) {
     if sequence > high {
         let shift = sequence - high;
-        let next = if shift < WINDOW {
+        let next = if in_window(shift) {
             ((bits << shift) | 1) & MASK
         } else {
             1
@@ -25,7 +29,7 @@ pub fn window_after(high: u16, bits: u32, sequence: u16) -> (u16, u32) {
         let offset = high - sequence;
         (
             high,
-            if offset < WINDOW {
+            if in_window(offset) {
                 bits | (1 << offset)
             } else {
                 bits

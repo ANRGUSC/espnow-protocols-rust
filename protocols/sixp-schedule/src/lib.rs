@@ -1,6 +1,8 @@
 #![no_std]
 
 use protocol_api::{Action, Event, NodeId, Protocol};
+mod transition;
+pub use transition::{matching_confirm, valid_cell};
 
 const REQUEST: u8 = 0xd8;
 const OFFER: u8 = 0xd9;
@@ -10,14 +12,6 @@ const CONFIRM: u8 = 0xda;
 pub struct Cell {
     pub slot: u8,
     pub channel: u8,
-}
-
-pub fn valid_cell(slot: u8, channel: u8) -> bool {
-    slot < 32 && channel < 16
-}
-
-pub fn matching_confirm(offer_slot: u8, offer_channel: u8, slot: u8, channel: u8) -> bool {
-    offer_slot == slot && offer_channel == channel
 }
 
 #[derive(Clone, Copy)]

@@ -5,7 +5,7 @@ use protocol_api::{Action, Event, NodeId, Protocol};
 pub mod collection;
 pub mod window;
 
-use window::{expected, window_after, WINDOW};
+use window::{expected, in_window, window_after};
 
 const TAG: u8 = 0xe1;
 pub const MAX_PEERS: u8 = 8;
@@ -226,7 +226,7 @@ impl Estimator {
             if report[0] == self.id.byte()
                 && read_u16(report, 1) == self.epoch
                 && end <= last
-                && last - end < WINDOW
+                && in_window(last - end)
                 && peer
                     .feedback
                     .is_none_or(|known| (end, count) > (known.end, known.count))
@@ -250,7 +250,7 @@ impl Estimator {
                 && self
                     .sequence
                     .and_then(|sequence| sequence.checked_sub(feedback.end))
-                    .is_some_and(|age| age < WINDOW)
+                    .is_some_and(in_window)
         });
         Some(Sample {
             epoch: peer.mark.epoch,

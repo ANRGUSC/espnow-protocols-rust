@@ -10,13 +10,9 @@ pub const CAPACITY: usize = NodeId::COUNT;
 pub const WIRE_CAPACITY: usize = 4 + 4 * CAPACITY;
 const WIRE_TAG: u8 = 0xfd;
 
-pub const fn merge_word(current: u32, offered: u32) -> u32 {
-    if offered > current {
-        offered
-    } else {
-        current
-    }
-}
+mod transition;
+
+pub use transition::merge_word;
 
 pub const fn add_word(current: u32, amount: u32) -> Option<u32> {
     if amount == 0 {

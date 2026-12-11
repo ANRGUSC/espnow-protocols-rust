@@ -1,0 +1,7 @@
+{
+  "path": "protocols/coap-confirmable/src/transition.rs",
+  "before": "    if seen {\n        false\n    } else {\n        room\n    }",
+  "after": "    if seen {\n        room\n    } else {\n        room\n    }",
+  "test": "pinned_pywi_sim_fixtures",
+  "proof_error": "Rust CoAP duplicate gate differs from the Lean specification"
+}

@@ -8,9 +8,9 @@ use protocol_api::{Action, Event, NodeId, Protocol};
 const TAG: u8 = 0xd2;
 const LIVE_TIMERS: usize = 32;
 
-pub const fn permits(c: u16, k: u16) -> bool {
-    k == 0 || c < k
-}
+mod transition;
+
+pub use transition::permits;
 
 pub const fn next_interval(current: u32, maximum: u32) -> u32 {
     let doubled = current.saturating_mul(2);

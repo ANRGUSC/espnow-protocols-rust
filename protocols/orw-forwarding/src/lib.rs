@@ -1,6 +1,8 @@
 #![no_std]
 
 use protocol_api::{Action, Event, NodeId, Protocol};
+mod transition;
+pub use transition::forward_eligible;
 
 pub const TAG: u8 = 0xd2;
 
@@ -56,11 +58,6 @@ pub enum Output {
     Timer(Reservation),
     Delivered(Identity),
     Suppressed(Identity),
-}
-
-/// Frozen ranks strictly decrease along each transfer admitted for forwarding.
-pub fn forward_eligible(previous_rank: u16, rank: u16) -> bool {
-    rank < previous_rank
 }
 
 pub struct Demo {

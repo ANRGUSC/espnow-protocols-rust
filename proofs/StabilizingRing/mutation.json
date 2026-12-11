@@ -1,0 +1,7 @@
+{
+  "path": "protocols/stabilizing-ring/src/transition.rs",
+  "before": "else if bottom && read == value {",
+  "after": "else if bottom && read != value {",
+  "test": "pinned_ring_fixtures",
+  "proof_error": "Rust stabilizing ring transition differs from the Lean specification"
+}

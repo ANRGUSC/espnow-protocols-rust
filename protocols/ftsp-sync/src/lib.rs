@@ -180,8 +180,8 @@ impl SyncNode {
             return Some(local);
         }
         let samples = self.samples();
-        if samples.len() < 2 || !transition::holdover_fresh(local, samples.last()?.0, self.holdover)
-        {
+        let age = u32::try_from(local - samples.last()?.0).ok()?;
+        if samples.len() < 2 || !transition::holdover_fresh(age, self.holdover as u32) {
             return None;
         }
         let Fit {

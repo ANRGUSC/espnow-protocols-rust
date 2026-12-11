@@ -1,0 +1,16 @@
+# CTP-style collection verification targets
+
+The Rust port in `protocols/ctp-collection` uses fresh directional beacon estimates for additive route costs. `Demo::route` filters advertisements and calls `routing::select`. `Demo::receive_data` uses `routing::decreasing` to accept a packet or issue a repair after a rank inconsistency. The observer measures installed parents, repair broadcasts, logical sends and sink delivery separately. The [CTP paper, §§3.1 and 4](https://sing.stanford.edu/site/assets/publications/sensys09gnawali.pdf#page=3) motivates the direction of comparison and route hysteresis. The [cohort's contract](https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/docs/cohort/collection.md) chooses to drop the triggering packet while issuing its repair advertisement.
+
+| Rank and target | Statement, observer and assumptions | Witness and challenge | Proof strategy and scope |
+| --- | --- | --- | --- |
+| 1. Data-path admission and fixed-snapshot cycle exclusion | For every 16-bit sender and receiver rank, Rust admits exactly when receiver rank is strictly lower and sender rank is at most 60,000. Every nonempty path whose edges pass the guard against one common rank snapshot strictly decreases and cannot return to its start. | Ranks 200→100→0 pass. Equality at rank 100 must fail. The strict-to-inclusive mutation admits that invalid hop and invalidates the local statement. | `rust_decreasing_correct` checks the extracted guard. `rust_fixed_snapshot_has_no_cycle` follows by induction over paths and irreflexivity. |
+| 2. Eligible parent selection | For a fixed destination and any valid table, select the minimum eligible sum of advertised rank and fresh link cost, retaining an eligible incumbent until improvement reaches its configured margin. Consider charge only within the 60,000 bound. | An improvement of 149 hundredths retains the incumbent, while 150 switches. An unreachable advertisement cannot become a route. | Proposed extraction of `routing::select` and adapter eligibility checks. The pinned fixture challenges both thresholds. |
+| 3. Repair after a stale cycle | In a retained execution, a structurally valid, newly accepted frame with nondecreasing sender rank is dropped, the sender's advertised mark is invalidated, and repair is announced if the sequence counter has room. Eventual recovery additionally requires a genuinely usable route and subsequent delivery. | A→B and B→A can be installed from stale ranks 100 and 200 while B's current rank becomes 300. The A→B data action exposes this, and renewed sink delivery restores service. | `stale_snapshot_requires_repair` checks the three comparison states. The fixture executes the wrapper. A full route-state transition and repair liveness proof remain open. |
+
+The common snapshot premise concerns actual contemporaneous ranks. Freshness of cached reports alone does not establish it. The model claims neither unconditional cycle freedom in the asynchronous implementation nor reliable forwarding under arbitrary omissions. Board time and physical transmission counts are outside the proof.
+
+```sh
+cargo test --locked -p ctp-collection
+bash scripts/verify-protocol ctp-collection
+```

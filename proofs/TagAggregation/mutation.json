@@ -1,0 +1,7 @@
+{
+  "path": "protocols/tag-aggregation/src/transition.rs",
+  "before": "    open && current && waiting && shape",
+  "after": "    let _ = waiting;\n    open && current && shape",
+  "test": "pinned_pywi_sim_fixtures",
+  "proof_error": "Rust TAG child gate differs from the Lean specification"
+}

@@ -5,6 +5,10 @@
 
 use protocol_api::{Action, Event, NodeId, NodeSet, Protocol};
 
+mod transition;
+
+pub use transition::admits_child;
+
 const MAX_NODES: usize = NodeId::COUNT;
 const FRAME_TAG: u8 = 0xd3;
 
@@ -171,11 +175,12 @@ impl Collector {
     }
 
     pub fn receive(&mut self, from: NodeId, offer: Aggregate) -> Option<Completion> {
-        if self.status != Status::Open
-            || self.epoch != Some(offer.epoch)
-            || !self.awaiting.contains(from)
-            || !admissible(offer.sum, offer.count, self.children[from.index()])
-        {
+        if !admits_child(
+            self.status == Status::Open,
+            self.epoch == Some(offer.epoch),
+            self.awaiting.contains(from),
+            admissible(offer.sum, offer.count, self.children[from.index()]),
+        ) {
             return None;
         }
         self.awaiting.remove(from);

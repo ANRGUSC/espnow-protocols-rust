@@ -1,0 +1,15 @@
+# CoAP-style confirmable exchange verification targets
+
+Targets were selected with identify-protocol-theorems against Rust revision `ac0feab25b4b6bf232bdf0119e54480dbb28c659` and the pinned PyWiSim fixtures. The production kernel is extracted for the ESP32-C3's riscv32imc-unknown-none-elf target. Independently sourced intent comes from [RFC 7252 §§4.2, 4.4–4.5 and 4.8.2](https://www.rfc-editor.org/rfc/rfc7252.html#section-4.2). The scoped Rust profile couples duplicate detection to a bounded cache and uses its own wire envelope.
+
+Exchange::receive checks sender and cache state, then calls first_effect before insertion and effect emission. Exchange::step prunes expired entries and services retransmission tickets. Demo::on_timed_event translates requests, incoming frames and callbacks.
+
+| Rank | Observer and quantified claim | Positive witness and challenge | Strategy and status |
+| --- | --- | --- | --- |
+| 1. Executing a protected receipt | For every duplicate flag and free-slot flag, the extracted gate admits an application effect exactly when the ID is unseen and room remains. | A first CON executes and sends ACK. Replacing the seen branch with room erroneously admits its retry. | Exhaust Bool inputs in rust_first_effect_correct. The production receive path supplies the flags. |
+| 2. At most one effect per protected exchange | For one receiver, peer, ID and retained duplicate entry, every finite sequence of supplied deliveries has at most one effect. Cache pressure, omission and duplicates are allowed during the protected interval. | Drop the first ACK and supply the retransmission. The model records one effect and the host boundary also checks that the second ACK is requested. | Use a seen-bit fold and prove that the set bit persists, then induce over the Rust-linked replay in rust_effect_once. |
+| 3. Sender attempt limit and retirement | For an admitted outbound exchange, count the initial logical send and at most its configured number of retries. Completion requires an authentic matching peer/ID ACK, or a serviced timeout eventually retires the exchange. | The fixture deliberately loses every ACK and lets the third timeout fail after three total sends. A lost timeout can leave the exchange pending in a finite prefix. | Open full-history target. Model admitted timer generations and expiry, then link the outgoing-state and retry guards. |
+
+Expiry and reboot invalidate protection. This proof does not authenticate a frame, count ESP-NOW attempts, or guarantee service. The missing next experiment is a Rust-linked replay spanning expiry and safe ID reuse at both endpoints.
+
+The audited declarations are in [Check.lean](Check.lean). Source and observed CI results are distinct. Run the pinned extraction with `bash scripts/verify-protocol coap-confirmable` and replay the host conformance fixture with `cargo test --locked -p coap-confirmable`. The mutation in [mutation.json](mutation.json) must fail the pinned fixture and the named local theorem after fresh extraction.
