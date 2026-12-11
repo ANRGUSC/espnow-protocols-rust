@@ -66,7 +66,15 @@ theorem rust_payload_correct (bytes : Slice U8) :
 
 theorem rust_terminator_correct (byte : U8) :
     Generated.transition.terminator byte = .ok (terminator byte.val) := by
-  by_cases zero : byte.val = 0 <;> simp [Generated.transition.terminator, terminator, zero]
+  cases ends : terminator byte.val with
+  | true =>
+    simp [Generated.transition.terminator, (terminator_spec _).mp ends]
+  | false =>
+    have nonzero : byte.val ≠ 0 := by
+      intro zero
+      have trueEnd := (terminator_spec _).mpr zero
+      simp [ends] at trueEnd
+    simp [Generated.transition.terminator, nonzero]
 
 def rustVisible (bytes : Slice U8) : Result (Option (List Nat)) := do
   let body ← rustPayload bytes
