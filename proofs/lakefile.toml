@@ -9,4 +9,4 @@ rev = "0a8562fa5bf989a4ecfd7d89af51f6b70509142b"
 
 [[lean_lib]]
 name = "Flooding"
-roots = ["Flooding.Check"]
+globs = ["Flooding.+"]
