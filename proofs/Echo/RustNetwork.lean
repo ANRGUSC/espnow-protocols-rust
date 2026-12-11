@@ -69,14 +69,13 @@ theorem rust_authentic_refines (log : RustLog) (authentic : log.Authentic) : log
       obtain ⟨earlier, input, before, priorActions, after, actions, order, earlierEvent,
         prior, step, sent⟩ := authentic recorded
       rw [rust_snapshot_correct] at prior
-      injection prior with pair
       have beforeState : Causal.snapshot log.model earlier sender.val = before :=
-        congrArg Prod.fst pair
+        congrArg Prod.fst (Result.ok_injective prior)
       have id : sender.val = before.id := by
         rw [← beforeState, Causal.snapshot_id]
       rw [rust_step_correct before sender input id] at step
-      injection step with pair
-      have effects : (Trace.step before input.model).2 = actions := congrArg Prod.snd pair
+      have effects : (Trace.step before input.model).2 = actions :=
+        congrArg Prod.snd (Result.ok_injective step)
       refine ⟨earlier, input.model, order, ?_, ?_⟩
       · change (log.events.map RustEvent.model)[earlier]? = _
         simp [earlierEvent, RustEvent.model]
@@ -137,12 +136,12 @@ theorem rust_network_report_sound (log : RustLog) (authentic : log.Authentic)
     · exact inLog
     · simp [List.getElem?_eq_none (Nat.le_of_not_gt inLog)] at modelEvent
   rw [rust_snapshot_correct] at snapshot
-  injection snapshot with pair
-  have beforeState : Causal.snapshot log.model time id.val = before := congrArg Prod.fst pair
+  have beforeState : Causal.snapshot log.model time id.val = before :=
+    congrArg Prod.fst (Result.ok_injective snapshot)
   have sameId : id.val = before.id := by rw [← beforeState, Causal.snapshot_id]
   rw [rust_step_correct before id input sameId] at step
-  injection step with pair
-  have effects : (Trace.step before input.model).2 = actions := congrArg Prod.snd pair
+  have effects : (Trace.step before input.model).2 = actions :=
+    congrArg Prod.snd (Result.ok_injective step)
   have modelReport : Action.report ∈ (Trace.step (Causal.snapshot log.model time id.val) input.model).2 := by
     rwa [beforeState, effects]
   obtain ⟨root, complete⟩ := Execution.observed_report_is_root log.model bound modelEvent modelReport
