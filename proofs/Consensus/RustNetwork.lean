@@ -14,7 +14,7 @@ def rustReceive (node : Local) (incoming : RustBallot) : Result (Local × List A
 
 theorem rust_receive_correct (node : Local) (incoming : RustBallot) :
     rustReceive node incoming = .ok (receive node (ballotOf incoming)) := by
-  simp [rustReceive, rust_accepts_correct, receive, Pure.pure]
+  simp [rustReceive, rust_accepts_correct, receive, Pure.pure] <;> split <;> rfl
 
 def rustDecide (node : Local) (yesCount total : Usize) : Result (Local × List Action) := do
   let openDecision ← Generated.transition.accepts node.decision.isSome

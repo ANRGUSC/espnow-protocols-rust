@@ -42,6 +42,7 @@ theorem rust_majority_correct (ones total : Usize) :
     Generated.transition.majority ones total = .ok (majority ones.val total.val) := by
   first
   | obtain ⟨half, divides, halfValue⟩ := UScalar.div_spec total (y := 2#usize) (by decide)
+    change half.val = total.val / 2 at halfValue
     simp [Generated.transition.majority, divides, halfValue, majority]
     done
   | fail "Rust majority rule differs from the Lean specification"
