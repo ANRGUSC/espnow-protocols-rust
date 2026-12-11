@@ -9,7 +9,12 @@ fn aodv_prefers_fresh_routes_then_the_shorter_hop_count() {
     let dest = NodeId::letter(b'E');
     let mut node = Aodv::new(a, dest);
 
-    for (from, seq, hops) in [(b, 0x0100_u16, 1), (b, 0x0102, 5), (b, 0x0101, 0), (c, 0x0102, 2)] {
+    for (from, seq, hops) in [
+        (b, 0x0100_u16, 1),
+        (b, 0x0102, 5),
+        (b, 0x0101, 0),
+        (c, 0x0102, 2),
+    ] {
         let [lo, hi] = seq.to_le_bytes();
         node.on_event(
             Event::Receive {

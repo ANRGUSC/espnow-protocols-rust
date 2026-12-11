@@ -26,7 +26,7 @@ private theorem fromLE_concat (low high : BitVec 8) :
   simp only [BitVec.fromLEBytes, List.length_cons, List.length_nil, Nat.reduceAdd, Nat.reduceMul]
   have empty : (0#0).setWidth 8 = 0#8 := by decide
   simp only [empty, BitVec.zero_shiftLeft, BitVec.or_zero, BitVec.setWidth_eq]
-  rw [BitVec.or_comm (high.setWidth 16), ← BitVec.setWidth_append_eq_shiftLeft_setWidth_or,
+  rw [BitVec.or_comm (low.setWidth 16), ← BitVec.setWidth_append_eq_shiftLeft_setWidth_or,
     BitVec.setWidth_eq]
 
 private theorem rustFromLE (low high : U8) :

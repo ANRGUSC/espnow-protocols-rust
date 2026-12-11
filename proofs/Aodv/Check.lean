@@ -10,6 +10,8 @@ run_cmd do
   let allowed := [`propext, `Classical.choice, `Quot.sound]
   for result in [`Aodv.rust_decode_request_correct, `Aodv.rust_decode_reply_correct,
       `Aodv.rust_encode_request_correct, `Aodv.rust_encode_reply_correct,
+      `Aodv.Wire.request_exact, `Aodv.Wire.reply_exact, `Aodv.Wire.request_roundtrip,
+      `Aodv.Wire.reply_roundtrip,
       `Aodv.rust_permits_route_correct, `Aodv.rust_request_hops_correct, `Aodv.rust_reply_hops_correct,
       `Aodv.rust_can_forward_correct, `Aodv.rust_same_request_correct, `Aodv.rust_seen_slot_correct,
       `Aodv.rust_next_request_id_correct, `Aodv.seen_slot_in_bounds, `Aodv.seen_slot_modulo,

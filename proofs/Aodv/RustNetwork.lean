@@ -59,12 +59,11 @@ theorem rust_learn_correct (w : World) (node sender : U8) (packet : Packet)
     rustLearn w node sender packet old offered = .ok (w.learn node.val (packet.advertisement sender)) := by
   have exactRank := (accepted_offer packet node sender offered sequence hop).2
   simp only [rustLearn, rust_permits_route_correct, current, exactRank, bind_ok, World.learn]
-  have destination : (packet.advertisement sender).destination = packet.destination.val := rfl
-  rw [destination]
-  by_cases install : allows node.val packet.destination.val
+  let install := allows node.val packet.destination.val
     ((w.route node.val packet.destination.val).map Route.rank) (packet.advertisement sender).route.rank
-  · simp [install, Advertisement.route, Packet.advertisement, Pure.pure]
-  · simp [install, Pure.pure]
+  let updated := w.write node.val packet.destination.val (packet.advertisement sender).route
+  change (if install then pure updated else pure w) = .ok (if install then updated else w)
+  cases install <;> rfl
 
 structure Accepted (w : World) (node sender : U8) (packet : Packet) where
   bytes : Slice U8

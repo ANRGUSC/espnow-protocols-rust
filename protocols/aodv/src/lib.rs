@@ -83,12 +83,16 @@ impl Aodv {
             id,
         };
         emit(Action::Report(format_args!("route discovery -> {dest}")));
-        emit(Action::Broadcast(&transition::encode_request(Request { key, hops: 0 })));
+        emit(Action::Broadcast(&transition::encode_request(Request {
+            key,
+            hops: 0,
+        })));
     }
 
     fn request(&mut self, from: NodeId, mut request: Request, emit: &mut dyn FnMut(Action<'_>)) {
         let key = request.key;
-        let next_hops = transition::request_hops(self.id.byte(), key.origin, key.dest, request.hops);
+        let next_hops =
+            transition::request_hops(self.id.byte(), key.origin, key.dest, request.hops);
         let Some(hops) = next_hops else {
             return;
         };
@@ -133,7 +137,8 @@ impl Aodv {
     }
 
     fn reply(&mut self, from: NodeId, mut reply: Reply, emit: &mut dyn FnMut(Action<'_>)) {
-        let next_hops = transition::reply_hops(self.id.byte(), reply.origin, reply.dest, reply.hops);
+        let next_hops =
+            transition::reply_hops(self.id.byte(), reply.origin, reply.dest, reply.hops);
         let Some(hops) = next_hops else {
             return;
         };

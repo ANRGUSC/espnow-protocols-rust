@@ -40,11 +40,12 @@ theorem cache_contents_after_insert {cache : RequestCache} {key : RequestIdentit
     (novel : ¬ cache.contains key) (candidate : RequestIdentity) :
     (cache.remember key).1.contains candidate ↔
       candidate = key ∨ ∃ slot, slot ≠ cache.cursor ∧ cache.slots slot = some candidate := by
-  simp only [RequestCache.contains, RequestCache.remember, if_neg novel]
+  rw [RequestCache.remember, if_neg novel]
+  unfold RequestCache.contains
   constructor
   · rintro ⟨slot, member⟩
     by_cases cursor : slot = cache.cursor
-    · exact .inl (Option.some.inj (by simpa [cursor] using member)).symm
+    · exact .inl (by simpa [cursor, eq_comm] using member)
     · exact .inr ⟨slot, cursor, by simpa [cursor] using member⟩
   · rintro (rfl | ⟨slot, cursor, member⟩)
     · exact ⟨cache.cursor, by simp⟩

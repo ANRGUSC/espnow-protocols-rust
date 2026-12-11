@@ -58,7 +58,7 @@ theorem rust_permits_route_correct (node destination : U8) (old : Option RustRan
         · simp [Generated.transition.permits_route, allows, better, rankOf, self, newer]
         · by_cases same : offered.seq.val = current.seq.val
           · by_cases shorter : offered.hops.val < current.hops.val <;>
-              simp [Generated.transition.permits_route, allows, better, rankOf, self, newer, same, shorter]
+              simp [Generated.transition.permits_route, allows, better, rankOf, self, same, shorter]
           · simp [Generated.transition.permits_route, allows, better, rankOf, self, newer, same]
     done
   | fail "Rust AODV route rule differs from the Lean specification"
@@ -85,7 +85,7 @@ theorem rust_request_hops_correct (node origin destination hops : U8) :
   by_cases sameNode : origin.val = node.val
   · simp [rustRequestHops, Generated.transition.request_hops, requestHops, Pure.pure, sameNode]
   · by_cases same : origin.val = destination.val
-    · simp [rustRequestHops, Generated.transition.request_hops, requestHops, Pure.pure, sameNode, same]
+    · simp [rustRequestHops, Generated.transition.request_hops, requestHops, Pure.pure, same]
     · by_cases room : hops.val < 25
       · obtain ⟨next, increment, value⟩ := byte_step hops room
         simp [rustRequestHops, Generated.transition.request_hops, rust_can_forward_correct,
@@ -99,7 +99,7 @@ theorem rust_reply_hops_correct (node origin destination hops : U8) :
   by_cases sameNode : destination.val = node.val
   · simp [rustReplyHops, Generated.transition.reply_hops, replyHops, Pure.pure, sameNode]
   · by_cases same : destination.val = origin.val
-    · simp [rustReplyHops, Generated.transition.reply_hops, replyHops, Pure.pure, sameNode, same]
+    · simp [rustReplyHops, Generated.transition.reply_hops, replyHops, Pure.pure, same]
     · by_cases room : hops.val < 25
       · obtain ⟨next, increment, value⟩ := byte_step hops room
         simp [rustReplyHops, Generated.transition.reply_hops, rust_can_forward_correct,
