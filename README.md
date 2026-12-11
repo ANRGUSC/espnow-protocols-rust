@@ -13,15 +13,17 @@ A Rust sibling to [ANRGUSC/espnow-protocols](https://github.com/ANRGUSC/espnow-p
 | `examples/firmware/` | An ESP-IDF project that selects one Rust protocol and supplies its demo configuration. |
 | `proofs/` | The [Lean and Aeneas verification roadmap](proofs/README.md). |
 
-## Run on a host
+## Run the discrete-event simulator
 
-Install Rust 1.85 or later. These commands require no ESP-IDF tools or hardware.
+The simulator is checked into this repository in [`sim/`](sim/). Install Rust 1.85 or later and run these commands from the repository root. The simulator requires no ESP-IDF tools or hardware.
 
 ```sh
-cargo test --locked --workspace
 cargo run --locked -p espnow-sim -- flooding
 cargo run --locked -p espnow-sim -- aodv
+cargo test --locked --workspace
 ```
+
+Replace `flooding` with any demo name below. With no argument, the simulator runs flooding. The console trace shows simulated time, send requests, and protocol reports. Most demos run on a line topology. Hello uses two nodes, and two-phase commit uses a star centered on the coordinator. For scenarios with custom links, loss, duplication, or timing, see the [simulator regression tests](sim/tests/protocols.rs).
 
 | Protocol | Demo |
 | --- | --- |

@@ -1,6 +1,9 @@
 # Lean verification roadmap
 
-The first target is the versioned flood broadcast bound. Each protocol then gets a local transition theorem and, where useful, a theorem about a network trace. The properties below are proof targets for the Rust port.
+Start with the versioned flood's receive path. The properties below are proof targets for the Rust port.
+
+- **Single-node correctness** covers the full behavior of an extracted handler for every input and every well-formed initial state. A local history theorem can also describe what that node retains after any sequence of events.
+- **Global theorems** describe a network of nodes running those handlers. Agreement, conditional delivery, and a bound on aggregate broadcast requests each need their own trace statement and assumptions.
 
 ## Network model and extraction
 
@@ -10,25 +13,44 @@ Extract the pure Rust state transitions with Aeneas configured for `riscv32imc-u
 
 Pin the extraction and Lean toolchains. In CI, regenerate the translation, build the Lean target, and inspect `#print axioms` for each public theorem. Use the host tests and a behavior-changing Rust mutation to check that the proof and tests exercise the same code path. Track delivery and termination separately from safety. A model that permits arbitrary loss also permits no delivery at all.
 
-## First proof: versioned flooding
+## Versioned flooding: single-node correctness
 
-For every finite network of \(N\) nodes, every version \(v\) in the stream, and every finite sequence of publications and receptions, at most \(N\) broadcast requests carry \(v\), including the original publication. State is retained across events. If the implementation has independent version streams, fix one stream in the theorem and include its identifier in the counted update.
+Define a production Rust receive entry point such as `handle_frame(state, bytes)` that returns the next state and its optional rebroadcast request. Route reception through that entry point in both the simulator and ESP adapter, and extract the whole entry point with Aeneas. Keep diagnostic reporting outside the protocol-action result.
 
-- Prove that the stored version only increases and that a valid, strictly newer publication or reception stores the new version and emits exactly one matching broadcast. Equal and older updates leave the state unchanged and emit none.
-- Show that each node can contribute at most one request for \(v\). Sum over the configured nodes. The local theorem also rules out an implementation that simply discards all updates.
-- Check the empty network, repeated publication at the same source, an old packet arriving after a newer one, and the largest representable version. A three-node line with complete delivery can attain the bound. Change `<` to `<=` as a negative control. A duplicate of the same version should then fail both the host regression and the regenerated proof.
-- If the same stream and version may carry conflicting payloads, the bound still holds. Payload agreement needs a separate assumption that publishers give each version a unique meaning. Restart resets the safety argument unless the watermark is recovered or the update identity includes a new epoch.
+**Byte-to-action theorem.** For every well-formed Rust node state, including an empty state, and every finite byte string representable as a Rust slice, the handler terminates without panicking or accessing bytes out of bounds. Its output follows the three cases below.
+
+| Input | Required state and action |
+| --- | --- |
+| Rejected by the frame or stream policy | State is unchanged and no protocol action is emitted. |
+| Valid update with a strictly newer version, or the first valid update into an empty state | Install exactly the received version and payload. Emit one rebroadcast request carrying that update. |
+| Any other valid update | State is unchanged and no protocol action is emitted. |
+
+The reference example rejects the wrong publisher and version zero and uses a six-byte snapshot format. The current Rust port accepts any valid `A`–`Z` origin and accepts version zero into an empty state. Its frame is a six-byte header (`0x02`, one origin byte, four little-endian version bytes) followed by zero to 32 payload bytes. Specify the policy before proving it. If the project adopts the example's stricter policy, change the production handler and test rejection of wrong publishers and version zero. On a relayed frame, check the original publisher field separately from the immediate sender.
+
+**Wire-format theorem.** For every valid snapshot, decoding its encoding returns the original snapshot. Prove separately that the encoder emits the specified bytes and length, including the tag, origin, byte order, and exact payload bytes for the current format. Use a non-symmetric version such as `0x01020304` as a test vector. Round-trip testing alone can miss a shared byte-order error.
+
+**Maximum-version history theorem.** After any finite sequence of receive and local publication events, the stored version is the maximum of the initial version and all valid versions processed by that node, or empty if none exist. The stored value is the payload of the first valid occurrence of that maximum, counting an initial snapshot as preceding all inputs. This shows what the node retains despite duplicates, stale arrivals, and conflicting values at the same version. Verify the publication path against the same strict-advance rule.
+
+These results give “bug-free locally” a precise scope. The extracted production handler satisfies its specification for every input under the Rust state invariant. ESP-IDF callbacks, queue overflow, radio transmission, and reboot recovery need separate contracts. The frame and stream policy still needs review against the intended protocol.
+
+## Versioned flooding: global theorems
+
+- **Agreement.** If every valid publication and initial snapshot assigns a unique payload to each version in the stream, two nodes storing the same version store the same payload. Under loss or reordering, nodes can hold different versions. They converge to the same state once all of them have installed the same highest version.
+- **Conditional delivery.** Let \(v\) be the highest version in the initial snapshots and valid publications. A node installs \(v\) if the trace carries it along a path of eligible forwards from a source that emitted it. An intermediate node that already installed \(v\) can use its earlier broadcast to satisfy the path condition. Once a node has \(v\), it retains that version for the rest of the trace. Connectivity alone cannot guarantee delivery for a one-shot flood under arbitrary loss.
+- **Broadcast bound.** For every finite network of \(N\) nodes, every version \(v\) in the stream, and every finite sequence of publications and receptions with retained node state, at most \(N\) broadcast requests carry \(v\), including the original publication. Prove that each node can request a broadcast of \(v\) only on its first strict advance to \(v\), then sum across nodes. If the implementation gains independent version streams, count requests per stream and version. The bound counts protocol requests even when packets are dropped. Driver retries and radio transmissions require separate accounting.
+
+Check the empty network, repeated publication, stale arrival after a newer update, the largest encoded version, conflicting same-version payloads, and total loss. A three-node line with complete delivery can attain the bound. Change `<` to `<=` as a negative control. The duplicate-publication test and the freshly extracted proof should both fail. The earlier (N\)-bound proof is a reference result to reproduce against this port. A reboot requires a recovered watermark or a separately modeled epoch.
 
 ## Protocol properties
 
-| Protocol | Local and network safety targets | Assumptions and checks |
+| Protocol | Single-node targets | Global targets and assumptions |
 | --- | --- | --- |
-| Hello | Only the configured initiator broadcasts. A scheduled send uses the expected encoding and requests one successor timer. Receipt reports the decoded packet and does not relay it. | For a rate bound, model one-shot timers and a single start. Test malformed input, a timer delivered to a non-initiator, and accidental rescheduling on receive. |
-| Echo / spanning tree | Each node chooses at most one parent per run. Parent edges point to nodes that started exploring earlier, giving an acyclic tree rooted at the initiator. Completion requires one response from every expected neighbor. A reported child is a node that actually selected the reporter as its parent. | A single run suffices if packets have no run identifier. Echo safety needs distinct responses for a child finishing its subtree and a neighbor declining a cross-edge. A duplicate EXPLORE from the chosen parent must not complete the subtree while a response is pending. Exercise crossed explores on a triangle, duplicate ECHOs, a leaf, and an isolated root. Full coverage and completion require appropriate connectivity and delivery. |
-| AODV / route discovery | A reverse route points toward the origin of an accepted request. A forwarded reply uses a reverse route and advances the hop count without wrapping. Route replacement accepts a fresher sequence number or a shorter route at the same sequence number. Messages for a cached request identity cannot trigger a second forward. | Use the full request identity and scope duplicate suppression to the cache retention window. For loop freedom, prove that every next-hop edge improves a common rank, typically greater destination sequence number or, at equal sequence number, strictly smaller hop count. Check that cached replies advertise the destination route's sequence and distance, that overflow and expiry preserve the rank, and that stale replies are rejected. A loop-free theorem is conditional on those checks. |
-| Flood-and-majority | Each origin contributes at most one valid binary vote. A decision equals the majority of the collected votes at the decision event, with the implemented tie rule. If decisions are stored, a later duplicate timer cannot change one. | Loss can give different nodes different vote sets at their decision timers. For example, two isolated nodes with opposite votes each see their own vote and can decide differently. Agreement requires a common vote set or a stronger decision rule with suitable assumptions. Exercise duplicates, invalid values, a tie, and a delayed vote. |
-| Leader election | The tracked candidate is the maximum of eligible announcements seen so far, including the node's own. Duplicate announcements leave the tracked maximum unchanged. With a total order on `(priority, node ID)`, any two nodes that have seen the same eligible candidates choose the same leader. | Use a deterministic tie-breaker. Under first-seen ties, two equally ranked nodes can each keep themselves as leader. A common leader across the network requires dissemination of the maximum candidate before reporting. |
-| Two-phase commit | Each configured participant contributes at most one vote per transaction. COMMIT requires YES from all configured participants, and a NO cannot lead to COMMIT. The coordinator issues a single decision, and participants accept a matching decision only from the coordinator after preparing. Neither role can switch decisions for that transaction. | Model one transaction if packets carry no transaction ID. Use authentic sender identities in the model. Check foreign and duplicate votes, decisions from a non-coordinator, and a missing vote. Loss can block completion. Restart safety needs durable prepared and decision state, plus transaction identity that survives restarts. |
+| Hello | Only the configured initiator broadcasts. A scheduled send uses the expected encoding and requests one successor timer. Receipt reports a decoded packet without relaying it. Test malformed input and a timer delivered to a non-initiator. | Bound the number of broadcasts over an interval under one-shot timers and a single start. A receiver reports a greeting only if the trace delivers it. |
+| Echo / spanning tree | Choose one parent per run. Complete after one response from each expected neighbor. Distinguish a child's completed subtree from a rejected cross-edge. A duplicate EXPLORE from the parent cannot complete a pending subtree. | Parent edges point to nodes that started exploring earlier and form an acyclic tree rooted at the initiator. Each reported child chose the reporter as parent. Full coverage and completion require suitable connectivity and delivery. Check crossed explores on a triangle, duplicate ECHOs, a leaf, and an isolated root. Scope the trace to one run while packets lack run IDs. |
+| AODV / route discovery | Record the reverse route for an accepted request. Forward replies via a reverse route, increasing hop count without wrapping. Replace a route only with a fresher sequence number or a shorter route at the same sequence number. Suppress duplicates while the full request identity is cached. | For loop freedom, prove that every next hop improves a common rank, typically a greater destination sequence number or, at equal sequence number, a smaller hop count. Check cached replies against route sequence and distance, stale replies, and the effects of overflow and expiry on rank. |
+| Flood-and-majority | Count at most one valid binary vote per origin. Decide the majority of votes collected at the decision event with the implemented tie rule. A later timer cannot change a stored decision. Check duplicates, invalid values, ties, and late votes. | Agreement requires a common vote set by the decision events or a stronger decision rule. Two isolated nodes with opposite votes can each see only their own vote and decide differently. |
+| Leader election | Track the maximum eligible announcement, including the node's own, under `(priority, node ID)`. Duplicate announcements leave it unchanged. | Nodes that see the same eligible announcements agree. A common leader at report time requires dissemination of the maximum candidate. With first-seen ties, two equally ranked nodes can each keep themselves as leader. |
+| Two-phase commit | Count at most one vote per configured participant. The coordinator commits only after receiving YES from all participants. A prepared participant accepts a decision only from the coordinator. Neither role switches decisions. Check foreign and duplicate votes, non-coordinator decisions, and missing votes. | With authentic sender identities and one transaction, participants that decide agree with the coordinator. Loss can block completion. Restart safety needs durable prepared and decision state and a transaction ID that survives restarts. |
 
 ## API, codecs, and runtimes
 
@@ -39,7 +61,8 @@ For every finite network of \(N\) nodes, every version \(v\) in the stream, and 
 
 ## Order of work
 
-1. Regenerate and check the flood result, including the codec and the duplicate-forward negative control.
-2. Reuse the trace model for echo and two-phase commit, where duplicate events and sender identity directly affect safety.
-3. Prove the leader and vote aggregation invariants and capture the loss and tie counterexamples. Verify the Hello smoke test alongside the shared codec checks.
-4. Prove AODV's local route and cache invariants, then check whether the implementation maintains the next-hop ranking invariant. State the strongest loop-freedom theorem the implementation supports.
+1. Extract and prove the flood's production byte-to-action handler and wire-format theorem.
+2. Prove the single-node maximum-version history theorem across reception and publication.
+3. Lift the local results to network agreement and conditional delivery. Reproduce the \(N\)-broadcast bound and run the duplicate-forward negative control.
+4. Reuse the trace model for Echo and two-phase commit. Prove the leader and vote aggregation invariants and capture the loss and tie counterexamples. Verify Hello alongside the shared codec checks.
+5. Prove AODV's local route and cache invariants, then determine whether the implementation maintains the next-hop ranking invariant needed for a global loop-freedom theorem.
