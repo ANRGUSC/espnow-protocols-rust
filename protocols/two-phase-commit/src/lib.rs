@@ -24,7 +24,7 @@ impl TwoPhaseCommit {
         Self {
             id,
             willing,
-            state: State::default(),
+            state: State::fresh(),
         }
     }
 

@@ -68,16 +68,28 @@ jobs:
         env:
           MODULE: ${{ steps.target.outputs.module }}
         run: |
-          lean "$MODULE/Spec.lean"
-          lean "$MODULE/Network.lean"
+          direct="$RUNNER_TEMP/espnow-direct"
+          mkdir -p "$direct/$MODULE"
+          lean -o "$direct/$MODULE/Spec.olean" "$MODULE/Spec.lean"
+          LEAN_PATH="$direct" lean "$MODULE/Network.lean"
+      - name: Fetch pinned Mathlib build
+        working-directory: proofs
+        run: lake exe cache get
+      - id: aeneas-build
+        uses: actions/cache@v4
+        with:
+          path: proofs/.lake/packages/aeneas/backends/lean/.lake/build
+          key: espnow-aeneas-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('proofs/lean-toolchain', 'proofs/lake-manifest.json') }}
       - name: Check Rust-linked proofs
         working-directory: proofs
         env:
           MODULE: ${{ steps.target.outputs.module }}
+          CACHE_HIT: ${{ steps.aeneas-build.outputs.cache-hit }}
         run: |
-          lake exe cache get
-          tar -xzf "$RUNNER_TEMP/espnow-aeneas/aeneas-linux-x86_64.tar.gz" --strip-components=2 \
-            -C .lake/packages/aeneas/backends/lean backends/lean/.lake/build
+          if [[ "$CACHE_HIT" != true ]]; then
+            tar -xzf "$RUNNER_TEMP/espnow-aeneas/aeneas-linux-x86_64.tar.gz" --strip-components=2 \
+              -C .lake/packages/aeneas/backends/lean backends/lean/.lake/build
+          fi
           lake build "$MODULE"
       - name: Check that duplicate forwarding breaks the proof
         if: matrix.protocol == 'flooding'
@@ -127,6 +139,33 @@ jobs:
             exit 1
           fi
           grep -F 'Rust Echo reception differs from the Lean specification' "$RUNNER_TEMP/echo-proof-control.log"
+
+      - name: Check that bypassing a dissenting vote breaks two-phase commit
+        if: matrix.protocol == 'two-phase-commit'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path('protocols/two-phase-commit/src/transition.rs')
+          original = source.read_text()
+          rule = 'let commit = p && q && r;'
+          if original.count(rule) != 1:
+              raise SystemExit('Could not locate the unanimous vote rule')
+          source.write_text(original.replace(rule, 'let commit = p && q;'))
+          PY
+          if cargo test --locked -p espnow-sim two_phase_commit_commits_only_with_a_yes_from_every_participant > "$RUNNER_TEMP/commit-test-control.log" 2>&1; then
+            echo 'The omitted-vote mutant unexpectedly passed the simulator regression' >&2
+            exit 1
+          fi
+          grep -F 'test two_phase_commit_commits_only_with_a_yes_from_every_participant ... FAILED' "$RUNNER_TEMP/commit-test-control.log"
+          bash scripts/verify-protocol two-phase-commit --extract-only
+          if (cd proofs && lake build TwoPhaseCommit) > "$RUNNER_TEMP/commit-proof-control.log" 2>&1; then
+            echo 'The omitted-vote mutant unexpectedly passed the Lean proof' >&2
+            exit 1
+          fi
+          grep -F 'Rust commit rule differs from the Lean specification' "$RUNNER_TEMP/commit-proof-control.log"
 
   result:
     name: Lean verification result

@@ -7,13 +7,25 @@ const PREPARE: u8 = 1;
 const VOTE: u8 = 2;
 const DECISION: u8 = 3;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 pub struct State {
     pub started: bool,
     pub p: Option<bool>,
     pub q: Option<bool>,
     pub r: Option<bool>,
     pub decision: Option<bool>,
+}
+
+impl State {
+    pub fn fresh() -> Self {
+        Self {
+            started: false,
+            p: None,
+            q: None,
+            r: None,
+            decision: None,
+        }
+    }
 }
 
 pub enum Plan {
@@ -88,10 +100,7 @@ pub fn receive(
         if let Some(Frame::Vote(yes)) = frame {
             return record_vote(state, from, yes);
         }
-    } else if (id == P || id == Q || id == R)
-        && from == COORDINATOR
-        && state.decision.is_none()
-    {
+    } else if (id == P || id == Q || id == R) && from == COORDINATOR && state.decision.is_none() {
         if let Some(Frame::Prepare) = frame {
             state.started = true;
             return (state, Plan::Vote(willing));

@@ -337,6 +337,33 @@ fn two_phase_commit_ignores_votes_from_nonparticipants() {
 }
 
 #[test]
+fn two_phase_commit_stays_undecided_when_a_vote_is_lost() {
+    let mut sim = Simulator::new(4);
+    sim.add_node(COORDINATOR, TwoPhaseCommit::new(COORDINATOR, true));
+    for id in PARTICIPANTS {
+        sim.add_node(id, TwoPhaseCommit::new(id, true));
+        connect(&mut sim, COORDINATOR, id, Link::default());
+    }
+    sim.set_link(
+        PARTICIPANTS[2],
+        COORDINATOR,
+        Some(Link {
+            loss_per_mille: 1000,
+            ..Link::default()
+        }),
+    );
+
+    sim.run_until(30_000);
+    for id in [COORDINATOR, PARTICIPANTS[0], PARTICIPANTS[1], PARTICIPANTS[2]] {
+        assert_eq!(sim.node(id).unwrap().decision(), None);
+    }
+    assert!(sim.trace().iter().any(|entry| matches!(entry,
+        Trace::Unicast { from, to, bytes, .. }
+            if *from == PARTICIPANTS[2] && *to == COORDINATOR && bytes.as_slice() == [2, 1]
+    )));
+}
+
+#[test]
 fn hello_repeats_on_one_shot_timers() {
     let mut sim = Simulator::new(3);
     sim.add_node(A, Hello(A));
