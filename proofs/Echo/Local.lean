@@ -25,22 +25,19 @@ theorem rust_receive_correct (id : U8) (joined fromParent configured awaiting : 
       let decision ← Generated.core_1.receive id joined fromParent configured awaiting peer bytes
       pure (receptionOf decision)) =
     .ok (reception id.val joined fromParent configured awaiting peer.val (frameOf bytes)) := by
-  unfold frameOf
-  generalize h : bytes.val = raw
-  rcases raw with _ | ⟨kind, _ | ⟨value, _ | ⟨extra, tail⟩⟩⟩
-  all_goals first
-    | simp [Generated.core_1.receive, Slice.length, h, Bind.bind, Pure.pure, reception,
-        receptionOf]
-    | skip
-  all_goals
-    first
-    | exact rfl
-    | cases configured <;> cases awaiting <;> cases joined <;> cases fromParent <;>
+  first
+  | unfold frameOf
+    generalize h : bytes.val = raw
+    rcases raw with _ | ⟨kind, _ | ⟨value, _ | ⟨extra, tail⟩⟩⟩
+    all_goals simp [Generated.core_1.receive, h, Bind.bind, Pure.pure, reception, receptionOf]
+    all_goals
+      cases configured <;> cases awaiting <;> cases joined <;> cases fromParent <;>
         by_cases hRoot : id.val = 65 <;> by_cases hExplore : kind.val = 1 <;>
         by_cases hEcho : kind.val = 2 <;> by_cases hReject : kind.val = 3 <;>
         by_cases hZero : value.val = 0 <;> by_cases hPeer : value.val = peer.val <;>
-        simp_all [Generated.core_1.receive, Slice.length, Bind.bind, Pure.pure, reception, receptionOf]
-    | fail "Rust Echo reception differs from the Lean specification"
+        simp_all
+    done
+  | fail "Rust Echo reception differs from the Lean specification"
 
 theorem rust_starts_correct (id token : U8) (joined : Bool) :
     Generated.core_1.starts id joined token =
@@ -53,13 +50,13 @@ theorem rust_finishes_correct (empty done : Bool) :
   cases empty <;> cases done <;> rfl
 
 theorem rust_explore_frame_exact :
-    (do let bytes ← Generated.core_1.explore_frame; pure (bytes.val.map U8.val)) = .ok [1, 0] := rfl
+    (do let bytes ← Generated.core_1.explore_frame; pure (bytes.val.map (·.val))) = .ok [1, 0] := rfl
 
 theorem rust_echo_frame_exact (id : U8) :
-    (do let bytes ← Generated.core_1.echo_frame id; pure (bytes.val.map U8.val)) = .ok [2, id.val] := rfl
+    (do let bytes ← Generated.core_1.echo_frame id; pure (bytes.val.map (·.val))) = .ok [2, id.val] := rfl
 
 theorem rust_reject_frame_exact (id : U8) :
-    (do let bytes ← Generated.core_1.reject_frame id; pure (bytes.val.map U8.val)) = .ok [3, id.val] := rfl
+    (do let bytes ← Generated.core_1.reject_frame id; pure (bytes.val.map (·.val))) = .ok [3, id.val] := rfl
 
 def rustReception (s : State) (id peer : U8) (bytes : Slice U8) : Result (State × List Action) := do
   let decision ← Generated.core_1.receive id s.joined (s.parent == some peer.val)
