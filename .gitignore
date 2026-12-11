@@ -1,0 +1,4 @@
+/target/
+/examples/firmware/build/
+/examples/firmware/sdkconfig
+/examples/firmware/sdkconfig.old

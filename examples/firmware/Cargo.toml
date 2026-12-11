@@ -1,0 +1,20 @@
+[package]
+name = "espnow-firmware"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+protocol-api = { path = "../../protocol-api" }
+espnow = { path = "../../espnow" }
+hello = { path = "../../protocols/hello" }
+flooding = { path = "../../protocols/flooding" }
+echo = { path = "../../protocols/echo" }
+aodv = { path = "../../protocols/aodv" }
+consensus = { path = "../../protocols/consensus" }
+leader-election = { path = "../../protocols/leader-election" }
+two-phase-commit = { path = "../../protocols/two-phase-commit" }

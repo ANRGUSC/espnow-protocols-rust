@@ -1,0 +1,16 @@
+[package]
+name = "espnow-sim"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+protocol-api = { path = "../protocol-api" }
+hello = { path = "../protocols/hello" }
+flooding = { path = "../protocols/flooding" }
+echo = { path = "../protocols/echo" }
+aodv = { path = "../protocols/aodv" }
+consensus = { path = "../protocols/consensus" }
+leader-election = { path = "../protocols/leader-election" }
+two-phase-commit = { path = "../protocols/two-phase-commit" }
