@@ -1,0 +1,280 @@
+{
+  "slug": "tag-aggregation",
+  "title": "TAG-style aggregation",
+  "proof": "TagAggregation",
+  "question": "Does a complete root aggregate count every intended sample exactly once?",
+  "rule": "Each node contributes one sample per epoch and admits one report per expected child before forwarding its subtree total.",
+  "example": "protocols/tag-aggregation",
+  "default": "complete-epoch",
+  "pseudocode": "Start the epoch with the own sample and every expected child pending.\nFor each valid current-epoch child report, remove that child and add its subtotal.\nReport the total at the root when every child clears; otherwise close as incomplete.",
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/tag-aggregation/src/transition.rs",
+      "symbol": "admits_child"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/TagAggregation/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/TagAggregation/Spec.lean"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/tag-aggregation/src/lib.rs",
+      "symbol": "receive"
+    }
+  ],
+  "implementation": {
+    "model": "The model tracks collected sum and count plus still-pending authenticated child reports. A complete epoch has no pending reports.",
+    "rust": "The extracted gate admits exactly an open, current, awaited, shape-valid report; the wrapper derives those flags and performs arithmetic and callbacks.",
+    "hardware": "The fixed-tree setup and child report authenticity are assumed. A missed report prevents completion before the deadline."
+  },
+  "traceLabel": "Selected events from the pinned conformance fixtures. The diagrams omit some intermediate events.",
+  "traceSource": {
+    "label": "Pinned fixture corpus",
+    "path": "fixtures/cohort/tag-aggregation.json"
+  },
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim implementation",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/tag_aggregation.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/09_tag_aggregation"
+    }
+  ],
+  "tests": [
+    {
+      "label": "Pinned host fixture replay",
+      "path": "protocols/tag-aggregation/tests/conformance.rs",
+      "symbol": "pinned_pywi_sim_fixtures"
+    },
+    {
+      "label": "Runtime wrapper host check",
+      "path": "protocols/tag-aggregation/tests/conformance.rs",
+      "symbol": "wrapper_aggregates_branch_and_leaf_in_one_epoch"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 320,
+      "y": 70
+    },
+    {
+      "id": "B",
+      "x": 135,
+      "y": 145
+    },
+    {
+      "id": "C",
+      "x": 505,
+      "y": 145
+    },
+    {
+      "id": "D",
+      "x": 135,
+      "y": 230
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ],
+    [
+      "A",
+      "C"
+    ],
+    [
+      "B",
+      "D"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "complete-tree",
+      "title": "Four samples reach the root",
+      "steps": [
+        {
+          "event": "Open epoch 7",
+          "caption": "A, B, C and D start with samples 3, −2, 4 and 5. A waits for B and C; B waits for D.",
+          "states": {
+            "A": "3 · waits B,C",
+            "B": "−2 · waits D",
+            "C": "4 · ready",
+            "D": "5 · ready"
+          }
+        },
+        {
+          "event": "D → B · subtotal (5,1)",
+          "caption": "B clears D's slot and combines its own −2 with D's 5. The combined report is (3,2).",
+          "states": {
+            "A": "3 · waits B,C",
+            "B": "(3,2) ready",
+            "C": "4 · ready",
+            "D": "(5,1) sent"
+          },
+          "active": [
+            "D",
+            "B"
+          ]
+        },
+        {
+          "event": "B → A · subtotal (3,2)",
+          "caption": "A accumulates B's report and now waits only for C.",
+          "states": {
+            "A": "(6,3) · waits C",
+            "B": "(3,2) sent",
+            "C": "4 · ready",
+            "D": "(5,1) sent"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "B → A · duplicate",
+          "caption": "The anticipated B report already cleared that slot. The aggregate remains (6,3).",
+          "states": {
+            "A": "(6,3) · waits C",
+            "B": "(3,2) sent",
+            "C": "4 · ready",
+            "D": "(5,1) sent"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "C → A · subtotal (4,1)",
+          "caption": "A clears its last wait and reports sum 10, count 4.",
+          "states": {
+            "A": "(10,4) complete",
+            "B": "(3,2) sent",
+            "C": "(4,1) sent",
+            "D": "(5,1) sent"
+          },
+          "active": [
+            "C",
+            "A"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stale-and-missing",
+      "title": "Stale child report cannot complete a later epoch",
+      "steps": [
+        {
+          "event": "A opens epoch 8",
+          "caption": "Epoch 7 is superseded while A still lacks B's report. The new sample is 1.",
+          "states": {
+            "A": "epoch 8 · waits B,C",
+            "B": "epoch 7 ready",
+            "C": "epoch 8 ready",
+            "D": "epoch 7 done"
+          }
+        },
+        {
+          "event": "B → A · delayed epoch 7",
+          "caption": "The report does not match epoch 8 and does not discharge B's slot.",
+          "states": {
+            "A": "epoch 8 · waits B,C",
+            "B": "only epoch 7",
+            "C": "epoch 8 ready",
+            "D": "epoch 7 done"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "C → A · epoch 8",
+          "caption": "A accepts C's current subtotal and still lacks B.",
+          "states": {
+            "A": "awaits B",
+            "B": "only epoch 7",
+            "C": "epoch 8 sent",
+            "D": "epoch 7 done"
+          },
+          "active": [
+            "C",
+            "A"
+          ]
+        },
+        {
+          "event": "A closes epoch 8",
+          "caption": "The root reports an incomplete epoch with B missing and emits no completed aggregate.",
+          "states": {
+            "A": "incomplete · B missing",
+            "B": "no epoch 8 report",
+            "C": "epoch 8 sent",
+            "D": "epoch 7 done"
+          }
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "complete-epoch",
+      "title": "Complete result equals the exact expected aggregate",
+      "theorem": "TagAggregation.rust_complete_epoch_exact",
+      "statement": "If a Rust-linked replay completes an epoch, its collected sum and count equal the own sample plus all expected subtree subtotals.",
+      "scope": "Network",
+      "property": "Safety",
+      "quantifies": "Every own sample, finite list of expected child reports and finite replay with an empty final pending list.",
+      "assumptions": [
+        "Child reports are authentic exact totals from disjoint subtrees in one configured epoch.",
+        "The replay receives the epoch and shape classifications supplied by the wrapper."
+      ],
+      "unit": "Sum and count of the root's completed aggregation.",
+      "boundary": "Tree construction, child-report truth, and the wrapper's accumulation are outside the extracted Boolean gate.",
+      "witness": "The four-node fixture reports (10,4). Duplicating B's report cannot replace a missing C report.",
+      "source": {
+        "path": "proofs/TagAggregation/Network.lean",
+        "symbol": "accounted"
+      }
+    },
+    {
+      "id": "admission",
+      "title": "Exact child report gate",
+      "theorem": "TagAggregation.rust_admits_child_correct",
+      "statement": "The extracted gate admits a report exactly when the epoch is open, the epoch matches, the child is still pending, and report shape is valid.",
+      "scope": "Local",
+      "property": "Safety",
+      "quantifies": "Every combination of the four input flags.",
+      "assumptions": [
+        "The caller computes the flags from the configured tree, incoming frame and local state."
+      ],
+      "unit": "Boolean report admission.",
+      "boundary": "The theorem does not validate the caller's shape checks or establish that a peer's subtotal is truthful.",
+      "witness": "A second report from an already consumed child is rejected."
+    },
+    {
+      "id": "stale-witness",
+      "title": "A stale report leaves its child pending",
+      "theorem": "TagAggregation.stale_report_leaves_child_pending",
+      "statement": "In the direct model, a report tagged with an old epoch leaves the current epoch's pending child unchanged.",
+      "scope": "Local history",
+      "property": "Boundary witness",
+      "quantifies": "One configured expected child and one mismatched-epoch report.",
+      "assumptions": [
+        "The epoch classification is false."
+      ],
+      "unit": "The current epoch's list of outstanding children.",
+      "boundary": "This is a concrete model witness. Driver scheduling and deadlines are separate.",
+      "witness": "A delayed epoch 7 report cannot satisfy a wait in epoch 8."
+    }
+  ]
+}

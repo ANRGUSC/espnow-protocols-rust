@@ -16,6 +16,21 @@ mod firmware {
         Consensus(consensus::Consensus),
         Election(leader_election::Election),
         Commit(two_phase_commit::TwoPhaseCommit),
+        CoapConfirmable(coap_confirmable::Demo),
+        Trickle(trickle::Demo),
+        TagAggregation(tag_aggregation::Demo),
+        GCounter(g_counter::Demo),
+        SprayAndWait(spray_and_wait::Demo),
+        PagedDissemination(paged_dissemination::Demo),
+        CtpCollection(ctp_collection::Demo),
+        DistributedSnapshot(distributed_snapshot::Demo),
+        StabilizingRing(stabilizing_ring::Demo),
+        PushSum(push_sum::Demo),
+        FtspSync(ftsp_sync::Demo),
+        SixpSchedule(sixp_schedule::Demo),
+        OrwForwarding(orw_forwarding::Demo),
+        BeaconEtx(beacon_etx::Demo),
+        BcpCollection(bcp_collection::Demo),
     }
 
     impl Demo {
@@ -32,6 +47,25 @@ mod firmware {
                     id,
                     id != NodeId::letter(b'R'),
                 )),
+                "coap-confirmable" => Self::CoapConfirmable(coap_confirmable::Demo::for_demo(id)),
+                "trickle" => Self::Trickle(trickle::Demo::with_seed(id, random)),
+                "tag-aggregation" => Self::TagAggregation(tag_aggregation::Demo::for_demo(id)),
+                "g-counter" => Self::GCounter(g_counter::Demo::for_demo(id)),
+                "spray-and-wait" => Self::SprayAndWait(spray_and_wait::Demo::for_demo(id)),
+                "paged-dissemination" => {
+                    Self::PagedDissemination(paged_dissemination::Demo::for_demo(id))
+                }
+                "ctp-collection" => Self::CtpCollection(ctp_collection::Demo::for_demo(id)),
+                "distributed-snapshot" => {
+                    Self::DistributedSnapshot(distributed_snapshot::Demo::for_demo(id))
+                }
+                "stabilizing-ring" => Self::StabilizingRing(stabilizing_ring::Demo::for_demo(id)),
+                "push-sum" => Self::PushSum(push_sum::Demo::for_demo(id)),
+                "ftsp-sync" => Self::FtspSync(ftsp_sync::Demo::for_demo(id)),
+                "sixp-schedule" => Self::SixpSchedule(sixp_schedule::Demo::for_demo(id)),
+                "orw-forwarding" => Self::OrwForwarding(orw_forwarding::Demo::for_demo(id)),
+                "beacon-etx" => Self::BeaconEtx(beacon_etx::Demo::for_demo(id)),
+                "bcp-collection" => Self::BcpCollection(bcp_collection::Demo::for_demo(id)),
                 _ => panic!("unknown protocol"),
             }
         }
@@ -39,14 +73,38 @@ mod firmware {
 
     impl Protocol for Demo {
         fn on_event(&mut self, event: Event<'_>, emit: &mut dyn FnMut(Action<'_>)) {
+            self.on_timed_event(0, event, emit);
+        }
+
+        fn on_timed_event(
+            &mut self,
+            now_ms: u64,
+            event: Event<'_>,
+            emit: &mut dyn FnMut(Action<'_>),
+        ) {
             match self {
-                Self::Hello(node) => node.on_event(event, emit),
-                Self::Flooding(node) => node.on_event(event, emit),
-                Self::Echo(node) => node.on_event(event, emit),
-                Self::Aodv(node) => node.on_event(event, emit),
-                Self::Consensus(node) => node.on_event(event, emit),
-                Self::Election(node) => node.on_event(event, emit),
-                Self::Commit(node) => node.on_event(event, emit),
+                Self::Hello(node) => node.on_timed_event(now_ms, event, emit),
+                Self::Flooding(node) => node.on_timed_event(now_ms, event, emit),
+                Self::Echo(node) => node.on_timed_event(now_ms, event, emit),
+                Self::Aodv(node) => node.on_timed_event(now_ms, event, emit),
+                Self::Consensus(node) => node.on_timed_event(now_ms, event, emit),
+                Self::Election(node) => node.on_timed_event(now_ms, event, emit),
+                Self::Commit(node) => node.on_timed_event(now_ms, event, emit),
+                Self::CoapConfirmable(node) => node.on_timed_event(now_ms, event, emit),
+                Self::Trickle(node) => node.on_timed_event(now_ms, event, emit),
+                Self::TagAggregation(node) => node.on_timed_event(now_ms, event, emit),
+                Self::GCounter(node) => node.on_timed_event(now_ms, event, emit),
+                Self::SprayAndWait(node) => node.on_timed_event(now_ms, event, emit),
+                Self::PagedDissemination(node) => node.on_timed_event(now_ms, event, emit),
+                Self::CtpCollection(node) => node.on_timed_event(now_ms, event, emit),
+                Self::DistributedSnapshot(node) => node.on_timed_event(now_ms, event, emit),
+                Self::StabilizingRing(node) => node.on_timed_event(now_ms, event, emit),
+                Self::PushSum(node) => node.on_timed_event(now_ms, event, emit),
+                Self::FtspSync(node) => node.on_timed_event(now_ms, event, emit),
+                Self::SixpSchedule(node) => node.on_timed_event(now_ms, event, emit),
+                Self::OrwForwarding(node) => node.on_timed_event(now_ms, event, emit),
+                Self::BeaconEtx(node) => node.on_timed_event(now_ms, event, emit),
+                Self::BcpCollection(node) => node.on_timed_event(now_ms, event, emit),
             }
         }
     }

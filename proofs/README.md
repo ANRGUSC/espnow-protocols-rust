@@ -1,6 +1,6 @@
 # Lean verification roadmap
 
-The Rust port has seven proof milestones. Their checked results and remaining assumptions are recorded below and in each protocol's verification notes.
+The Rust port registers 22 proof targets. The original seven milestones are described below. The [cohort verification matrix](../docs/cohort/verification-matrix.json) links the 15 additions to their ranked theorem cards, production Rust sources, Lean jobs, and public illustrations.
 
 - **Single-node correctness** covers the full behavior of an extracted handler for every input and every well-formed initial state. A local history theorem can also describe what that node retains after any sequence of events.
 - **Global theorems** describe a network of nodes running those handlers. Agreement, conditional delivery, and a bound on aggregate broadcast requests each need their own trace statement and assumptions.
@@ -15,7 +15,7 @@ bash scripts/verify-protocol flooding
 
 The script regenerates `Flooding/Generated/` from the production `protocols/flooding/src/wire.rs` using the ESP32-C3 Rust target, then builds the flooding proof library and checks the axioms used by its public results. `Flooding/Spec.lean` defines the independent byte-level specification. `Flooding/Local.lean` connects the extracted handler to that specification. `Flooding/Trace.lean` transfers the network theorems to traces that run the extracted handler. These traces count broadcast requests and take delivered frames as inputs. The runtime's packet delivery, state storage, and behavior across a reboot are separate obligations.
 
-The `Lean verification` workflow selects proof jobs from the Git change. Changes to a registered protocol's crate or proof directory select its job. Shared dependency changes select all registered jobs. A change outside the registered proof inputs skips extraction. The aggregate check reports whether the selected jobs passed or whether there were no affected proof targets.
+The `Lean verification` workflow selects proof jobs from the Git change. Changes to a registered protocol's crate or proof directory select its job. Shared dependency changes select all registered jobs. A change to the beacon estimator also selects CTP and BCP. A change outside the registered proof inputs skips extraction. To run one check locally, pass its catalog slug to `bash scripts/verify-protocol`. For a manual GitHub Actions run, leave the protocol field empty to check all 22, or supply one slug for that target.
 
 See the [Echo proof targets, assumptions, and run commands](Echo/README.md) for the Echo-specific milestone.
 
@@ -31,7 +31,7 @@ The [AODV milestone](Aodv/README.md) covers local routing rules and loop freedom
 
 For each protocol verification milestone, record wall-clock time for target selection, Rust preparation and extraction, local Lean correspondence, global proofs, simulator regressions, and CI validation. Distinguish overlapping work, runner time, and environment disruptions. Use the same phases when comparing examples.
 
-The [verification timings](verification-timings.md) record the first seven milestones.
+The [verification timings](verification-timings.md) preserve the first seven milestones and give separate timing evidence for the 15 additions.
 
 ## Network model and extraction
 

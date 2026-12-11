@@ -1,0 +1,928 @@
+{
+  "schema_version": 1,
+  "started_at": "2026-12-11T09:03:44.0808207Z",
+  "baselines": {
+    "python": {
+      "repo": "ANRGUSC/PyWiSim",
+      "branch": "master",
+      "revision": "c17352cca77f9ddcfa341d3c1eacfeb6342bcd3c"
+    },
+    "c": {
+      "repo": "ANRGUSC/espnow-protocols",
+      "branch": "main",
+      "revision": "cb558a3190f372d9a8eddd7800009eebfd65d622"
+    },
+    "rust": {
+      "repo": "ANRGUSC/espnow-protocols-rust",
+      "branch": "main",
+      "revision": "ba774fddebe72ea2180bef5fafb22adb109383cb"
+    }
+  },
+  "protocols": [
+    {
+      "slug": "coap-confirmable",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/coap_confirmable.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/coap_confirmable.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/coap-confirmable",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "f288cc022e26009b17ebd8e9a2c00b88bdc040f5de90a1394c4356c8419a6604",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643824",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111959",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/CoapConfirmable/README.md",
+      "proofs": {
+        "local": {
+          "name": "CoapConfirmable.rust_first_effect_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/CoapConfirmable/Local.lean#L8"
+        },
+        "network": {
+          "name": "CoapConfirmable.rust_effect_once",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/CoapConfirmable/RustNetwork.lean#L21"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194644",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/CoapConfirmable/mutation.json",
+          "artifact_name": "lean-mutation-coap-confirmable",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16509760143"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48756348471/job/149884835523",
+          "revision": "605093b40e865f5bd6213a222f0b9ded88a8c42d",
+          "completed_at": "2026-12-11T09:45:44Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194644
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/coap-confirmable/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "trickle",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/trickle.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/trickle.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/trickle",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "7de0ff9e6962e4a3a92c1fa986db5079cf126e00ed75261ec0522b80c473310d",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643734",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112684",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/Trickle/README.md",
+      "proofs": {
+        "local": {
+          "name": "Trickle.rust_permits_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/Trickle/Local.lean#L10"
+        },
+        "network": {
+          "name": "Trickle.rust_one_decision_per_generation",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/Trickle/RustNetwork.lean#L32"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194596",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/Trickle/mutation.json",
+          "artifact_name": "lean-mutation-trickle",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16507639326"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48755276456/job/149881049195",
+          "revision": "23293740feb08f3d49c12e955489e3016616f145",
+          "completed_at": "2026-12-11T09:38:39Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194596
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/trickle/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "tag-aggregation",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/tag_aggregation.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/tag_aggregation.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/tag-aggregation",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "0f40105577c707d83ad8e483f1d0805ffe923652d8636372d86adac0be17cf79",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643646",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112163",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/TagAggregation/README.md",
+      "proofs": {
+        "local": {
+          "name": "TagAggregation.rust_admits_child_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/TagAggregation/Local.lean#L8"
+        },
+        "network": {
+          "name": "TagAggregation.rust_complete_epoch_exact",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/TagAggregation/RustNetwork.lean#L30"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194679",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/TagAggregation/mutation.json",
+          "artifact_name": "lean-mutation-tag-aggregation",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16507813452"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48756348471/job/149884835638",
+          "revision": "605093b40e865f5bd6213a222f0b9ded88a8c42d",
+          "completed_at": "2026-12-11T09:45:36Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194679
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/tag-aggregation/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "g-counter",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/g_counter.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/g_counter.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/g-counter",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "fbebeed904bc33c81ea9a11cb8a954e93c90175a0ee4b33710e89a14369ea0cd",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643753",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112681",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/GCounter/README.md",
+      "proofs": {
+        "local": {
+          "name": "GCounter.rust_merge_word_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/GCounter/Local.lean#L13"
+        },
+        "network": {
+          "name": "GCounter.rust_replicas_agree_after_final_delivery",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/GCounter/RustNetwork.lean#L32"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194709",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/GCounter/mutation.json",
+          "artifact_name": "lean-mutation-g-counter",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16506658913"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48755276456/job/149881049172",
+          "revision": "23293740feb08f3d49c12e955489e3016616f145",
+          "completed_at": "2026-12-11T09:39:03Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194709
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/g-counter/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "spray-and-wait",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/spray_and_wait.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/spray_and_wait.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/spray-and-wait",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "d18ffeef284d0123bbdf32c3f35f784ddec138ad95a087650cdb2ef740088489",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643708",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112846",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/SprayAndWait/README.md",
+      "proofs": {
+        "local": {
+          "name": "SprayAndWait.rust_grant_half_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/SprayAndWait/Local.lean#L12"
+        },
+        "network": {
+          "name": "SprayAndWait.rust_credits_never_exceed_initial",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/SprayAndWait/RustNetwork.lean#L44"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194667",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/SprayAndWait/mutation.json",
+          "artifact_name": "lean-mutation-spray-and-wait",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16510330054"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48755276456/job/149881049475",
+          "revision": "23293740feb08f3d49c12e955489e3016616f145",
+          "completed_at": "2026-12-11T09:41:09Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194667
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/spray-and-wait/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "paged-dissemination",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/paged_dissemination.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/paged_dissemination.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/paged-dissemination",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "416e6a3a2d9247aa2b08e63a53b31187bb8d8c1cf953a9af99677c5deccd0420",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643643",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112759",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/PagedDissemination/README.md",
+      "proofs": {
+        "local": {
+          "name": "PagedDissemination.rust_page_ready_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/PagedDissemination/Local.lean#L19"
+        },
+        "network": {
+          "name": "PagedDissemination.rust_staged_certificate_covers_manifest",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/PagedDissemination/RustNetwork.lean#L20"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194751",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/PagedDissemination/mutation.json",
+          "artifact_name": "lean-mutation-paged-dissemination",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16507388599"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48756348471/job/149884835600",
+          "revision": "605093b40e865f5bd6213a222f0b9ded88a8c42d",
+          "completed_at": "2026-12-11T09:45:48Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194751
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/paged-dissemination/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "ctp-collection",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/ctp_collection.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/ctp_collection.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/ctp-collection",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "032697c6ca04413d3f5c50690a6e269f98d876365fcbf161adad95a629b9661d",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872644796",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112089",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/CtpCollection/README.md",
+      "proofs": {
+        "local": {
+          "name": "CtpCollection.rust_decreasing_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/CtpCollection/Local.lean#L8"
+        },
+        "network": {
+          "name": "CtpCollection.rust_fixed_snapshot_has_no_cycle",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/CtpCollection/RustNetwork.lean#L31"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194603",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/CtpCollection/mutation.json",
+          "artifact_name": "lean-mutation-ctp-collection",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16507918827"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48756348471/job/149884835489",
+          "revision": "605093b40e865f5bd6213a222f0b9ded88a8c42d",
+          "completed_at": "2026-12-11T09:45:23Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194603
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/ctp-collection/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "distributed-snapshot",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/distributed_snapshot.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/distributed_snapshot.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/distributed-snapshot",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "9e8047a756dca864b44b3588b2bd4f097a5ea1736659ee2304dd2333a8cddafb",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643763",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112652",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/DistributedSnapshot/README.md",
+      "proofs": {
+        "local": {
+          "name": "DistributedSnapshot.rust_records_crossing_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/DistributedSnapshot/Local.lean#L8"
+        },
+        "network": {
+          "name": "DistributedSnapshot.rust_channel_records_crossing_interval",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/DistributedSnapshot/RustNetwork.lean#L34"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194500",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/DistributedSnapshot/mutation.json",
+          "artifact_name": "lean-mutation-distributed-snapshot",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16507183707"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48756348471/job/149884835851",
+          "revision": "605093b40e865f5bd6213a222f0b9ded88a8c42d",
+          "completed_at": "2026-12-11T09:45:47Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194500
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/distributed-snapshot/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "stabilizing-ring",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/stabilizing_ring.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/stabilizing_ring.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/stabilizing-ring",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "f58904ff88f882b85123c149f2d6a211b091f7c37c108e54f3f7b035cbe987cd",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643783",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111948",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/StabilizingRing/README.md",
+      "proofs": {
+        "local": {
+          "name": "StabilizingRing.rust_next_register_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/StabilizingRing/Local.lean#L21"
+        },
+        "network": {
+          "name": "StabilizingRing.rust_three_node_settles_after_two_moves",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/StabilizingRing/RustNetwork.lean#L58"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194639",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/StabilizingRing/mutation.json",
+          "artifact_name": "lean-mutation-stabilizing-ring",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16508028554"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48756348471/job/149884835647",
+          "revision": "605093b40e865f5bd6213a222f0b9ded88a8c42d",
+          "completed_at": "2026-12-11T09:45:24Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194639
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/stabilizing-ring/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "push-sum",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/push_sum.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/push_sum.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/push-sum",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "f5b86dcefe1ba3fda5c5a9ec830a2e2f9f227f2fa41cdcdab41b26947cb329bc",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643771",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112102",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/PushSum/README.md",
+      "proofs": {
+        "local": {
+          "name": "PushSum.rust_split_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/PushSum/Local.lean#L19"
+        },
+        "network": {
+          "name": "PushSum.rust_history_conserves",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/PushSum/RustNetwork.lean#L28"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194623",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/PushSum/mutation.json",
+          "artifact_name": "lean-mutation-push-sum",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16507423578"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48755276456/job/149881049183",
+          "revision": "23293740feb08f3d49c12e955489e3016616f145",
+          "completed_at": "2026-12-11T09:39:05Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194623
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/push-sum/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "ftsp-sync",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/ftsp_sync.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/ftsp_sync.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/ftsp-sync",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "fa11182d26d434b07c890f0fec73b1633fe0b6af7bb672e82bf6146e507dd35b",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643760",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112081",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/FtspSync/README.md",
+      "proofs": {
+        "local": {
+          "name": "FtspSync.rust_holdover_fresh_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/FtspSync/Local.lean#L8"
+        },
+        "network": {
+          "name": "FtspSync.rust_report_conditional_error",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/FtspSync/RustNetwork.lean#L29"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194495",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/FtspSync/mutation.json",
+          "artifact_name": "lean-mutation-ftsp-sync",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16508315354"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48755276456/job/149881049178",
+          "revision": "23293740feb08f3d49c12e955489e3016616f145",
+          "completed_at": "2026-12-11T09:38:54Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194495
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/ftsp-sync/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "sixp-schedule",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/sixp_schedule.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/sixp_schedule.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/sixp-schedule",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "276b5271bd69815ff274b5e66de06d3b95c3d100dd017f0f634022d504e3615c",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643745",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112179",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/SixpSchedule/README.md",
+      "proofs": {
+        "local": {
+          "name": "SixpSchedule.rust_matches_confirm_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/SixpSchedule/Local.lean#L8"
+        },
+        "network": {
+          "name": "SixpSchedule.rust_completed_cells_complementary",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/SixpSchedule/RustNetwork.lean#L8"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194913",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/SixpSchedule/mutation.json",
+          "artifact_name": "lean-mutation-sixp-schedule",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16508231202"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48756348471/job/149884835655",
+          "revision": "605093b40e865f5bd6213a222f0b9ded88a8c42d",
+          "completed_at": "2026-12-11T09:47:53Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194913
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/sixp-schedule/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "orw-forwarding",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/orw_forwarding.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/orw_forwarding.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/orw-forwarding",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "da2332b5f5465c51faacccee7c85380d71cd2cb0dec0b892c1210d62982614dd",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643799",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112050",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/OrwForwarding/README.md",
+      "proofs": {
+        "local": {
+          "name": "OrwForwarding.rust_forward_eligible_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/OrwForwarding/Local.lean#L8"
+        },
+        "network": {
+          "name": "OrwForwarding.rust_positive_chain_cannot_return",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/OrwForwarding/RustNetwork.lean#L27"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194629",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/OrwForwarding/mutation.json",
+          "artifact_name": "lean-mutation-orw-forwarding",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16508044666"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48755276456/job/149881049229",
+          "revision": "23293740feb08f3d49c12e955489e3016616f145",
+          "completed_at": "2026-12-11T09:38:53Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194629
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/orw-forwarding/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "beacon-etx",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/beacon_etx.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/beacon_etx.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/beacon-etx",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "ae337a12345fc29d2ccd69d2ea87db133550da232595bb2f0974a0cff56121f7",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643768",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112129",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/BeaconEtx/README.md",
+      "proofs": {
+        "local": {
+          "name": "BeaconEtx.rust_window_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/BeaconEtx/Local.lean#L8"
+        },
+        "network": {
+          "name": "BeaconEtx.rust_snapshot_sound",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/BeaconEtx/RustNetwork.lean#L31"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194605",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/BeaconEtx/mutation.json",
+          "artifact_name": "lean-mutation-beacon-etx",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16508139560"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48756348471/job/149884835484",
+          "revision": "605093b40e865f5bd6213a222f0b9ded88a8c42d",
+          "completed_at": "2026-12-11T09:45:24Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194605
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/beacon-etx/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    },
+    {
+      "slug": "bcp-collection",
+      "python": {
+        "revision": "7ccb31252e81c6ff47f4b589b6000c24ca30d1df",
+        "source": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/bcp_collection.py",
+        "pr": "https://github.com/ANRGUSC/PyWiSim/pull/2",
+        "green_main": "https://github.com/ANRGUSC/PyWiSim/actions/runs/48751997341"
+      },
+      "c": {
+        "revision": "df62b89ece186e3119a2d1de4b8da3ab3ba05c81",
+        "source": "https://github.com/ANRGUSC/espnow-protocols/blob/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/components/cohort/protocols/bcp_collection.c",
+        "pr": "https://github.com/ANRGUSC/espnow-protocols/pull/1",
+        "host_and_firmware_run": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948"
+      },
+      "rust": {
+        "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+        "source": "https://github.com/ANRGUSC/espnow-protocols-rust/tree/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/protocols/bcp-collection",
+        "host_job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890111662"
+      },
+      "conformance": {
+        "sha256": "ac5c828c3e78e5b345c33cd56a4ad002ac8ec80a71bbf6342153eeed811889f1",
+        "python": "pass",
+        "c": "pass",
+        "rust": "pass"
+      },
+      "firmware": {
+        "c": "https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948/job/149872643867",
+        "rust": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942419/job/149890112176",
+        "board": null
+      },
+      "theorem_cards": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/BcpCollection/README.md",
+      "proofs": {
+        "local": {
+          "name": "BcpCollection.rust_improves_correct",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/BcpCollection/Local.lean#L8"
+        },
+        "network": {
+          "name": "BcpCollection.rust_modeled_flow_conserved",
+          "source": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/BcpCollection/RustNetwork.lean#L91"
+        },
+        "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/job/149890194513",
+        "mutation": {
+          "manifest": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/461fbacdddc56ba3fe439d259dd3f2ce12abbb55/proofs/BcpCollection/mutation.json",
+          "artifact_name": "lean-mutation-bcp-collection",
+          "logs": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757943865/artifacts/16508205722"
+        },
+        "first_success": {
+          "job": "https://github.com/ANRGUSC/espnow-protocols-rust/actions/runs/48757942499/job/149890190492",
+          "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+          "completed_at": "2026-12-11T09:53:21Z"
+        }
+      },
+      "timing": {
+        "path": "docs/cohort/integration-receipts.json",
+        "run": 48757943865,
+        "job": 149890194513
+      },
+      "live_page": "https://anrgusc.github.io/espnow-protocols-rust/protocols/bcp-collection/",
+      "report": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/main/tech-report/espnow-verification.pdf"
+    }
+  ],
+  "fixture_cases": 44,
+  "proof_revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
+  "public_catalog": "https://anrgusc.github.io/espnow-protocols-rust/",
+  "deployment_history": "https://github.com/ANRGUSC/espnow-protocols-rust/deployments/github-pages",
+  "hardware": "ESP32-C3 firmware linked; physical board experiments pending"
+}

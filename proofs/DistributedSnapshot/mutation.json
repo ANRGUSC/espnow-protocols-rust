@@ -1,0 +1,7 @@
+{
+  "path": "protocols/distributed-snapshot/src/transition.rs",
+  "before": "recording && !closed",
+  "after": "recording && closed",
+  "test": "pinned_snapshot_fixtures",
+  "proof_error": "Rust snapshot recording gate differs from the Lean specification"
+}

@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "protocol-api",
+    "cohort-test",
     "protocols/*",
     "sim",
     "espnow",

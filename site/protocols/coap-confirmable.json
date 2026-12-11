@@ -1,0 +1,241 @@
+{
+  "slug": "coap-confirmable",
+  "title": "CoAP-style confirmable exchange",
+  "proof": "CoapConfirmable",
+  "question": "Can a retry execute the same request again after an ACK is lost?",
+  "rule": "Execute the first admitted request, acknowledge duplicates, and retry outstanding requests with a bounded exponential timer.",
+  "example": "protocols/coap-confirmable",
+  "default": "protected-effect-once",
+  "pseudocode": "On CON: if cached, ACK again; if new and room remains, record once and execute, then ACK.\nOn matching peer and message-ID ACK: retire the outbound request.\nOn eligible timeout: retry with twice the delay or report failure.",
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/coap-confirmable/src/transition.rs",
+      "symbol": "first_effect"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/CoapConfirmable/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/CoapConfirmable/Spec.lean"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/coap-confirmable/src/lib.rs",
+      "symbol": "receive"
+    }
+  ],
+  "implementation": {
+    "model": "The replay fixes one receiver, peer and message ID while the duplicate entry is retained. It takes cache-room flags and counts application effects.",
+    "rust": "The extracted gate consumes duplicate and room flags. The Rust wrapper owns the caches, expiry, timer tickets and callbacks.",
+    "hardware": "Radio delivery and application actuation require separate assumptions. The scoped Rust wire has its own binary envelope."
+  },
+  "traceLabel": "Selected events from the pinned conformance fixtures. The diagrams omit some intermediate events.",
+  "traceSource": {
+    "label": "Pinned fixture corpus",
+    "path": "fixtures/cohort/coap-confirmable.json"
+  },
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim implementation",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/coap_confirmable.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/07_coap_confirmable"
+    }
+  ],
+  "tests": [
+    {
+      "label": "Pinned host fixture replay",
+      "path": "protocols/coap-confirmable/tests/conformance.rs",
+      "symbol": "pinned_pywi_sim_fixtures"
+    },
+    {
+      "label": "Runtime wrapper host check",
+      "path": "protocols/coap-confirmable/tests/conformance.rs",
+      "symbol": "wrapper_retries_after_lost_ack_without_a_second_effect"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 175,
+      "y": 140
+    },
+    {
+      "id": "B",
+      "x": 465,
+      "y": 140
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "loss-of-ack",
+      "title": "ACK lost after execution",
+      "steps": [
+        {
+          "event": "A sends CON #7",
+          "caption": "A requests its first CON and a timeout. B has no cache entry yet.",
+          "states": {
+            "A": "waiting for ACK",
+            "B": "no effect"
+          }
+        },
+        {
+          "event": "A → B · CON #7",
+          "caption": "B records request #7, emits its only application effect and requests ACK #7.",
+          "states": {
+            "A": "waiting for ACK",
+            "B": "effect count 1"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B → A · ACK lost",
+          "caption": "The ACK is not delivered, so A has no evidence to retire the request.",
+          "states": {
+            "A": "still pending",
+            "B": "effect count 1"
+          },
+          "active": [
+            "B",
+            "A"
+          ],
+          "kind": "drop"
+        },
+        {
+          "event": "A → B · retry #7",
+          "caption": "A's timer requested a retry. B recognizes #7 and emits ACK again without another effect.",
+          "states": {
+            "A": "retry sent",
+            "B": "effect count 1"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B → A · ACK #7",
+          "caption": "The matching addressed ACK retires A's second attempt.",
+          "states": {
+            "A": "complete",
+            "B": "effect count 1"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "retry-limit",
+      "title": "All acknowledgments lost",
+      "steps": [
+        {
+          "event": "A → B · first CON",
+          "caption": "B admits the original request. ACKs are withheld in this schedule.",
+          "states": {
+            "A": "attempt 1",
+            "B": "effect count 1"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "A's first timeout",
+          "caption": "A requests a second send and a longer timer.",
+          "states": {
+            "A": "attempt 2",
+            "B": "effect count 1"
+          }
+        },
+        {
+          "event": "A's second timeout",
+          "caption": "A requests its third and final send.",
+          "states": {
+            "A": "attempt 3",
+            "B": "effect count 1"
+          }
+        },
+        {
+          "event": "A's last timeout",
+          "caption": "No ACK arrived. A reports failure even though B already executed once.",
+          "states": {
+            "A": "failed",
+            "B": "effect count 1"
+          }
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "protected-effect-once",
+      "title": "At most one effect per protected exchange",
+      "theorem": "CoapConfirmable.rust_effect_once",
+      "statement": "For one receiver, peer and message ID during a protected lifetime, the finite Rust-linked replay records at most one application effect.",
+      "scope": "Local history",
+      "property": "Resource bound",
+      "quantifies": "Every finite list of supplied receive attempts and either initial retained-entry flag.",
+      "assumptions": [
+        "The duplicate entry remains retained throughout the protected interval.",
+        "The replay represents loss by omitted events; a supplied flag specifies cache room."
+      ],
+      "unit": "One application effect, separate from ACK requests.",
+      "boundary": "Expiry and reboot can clear the protection. ACK matching and physical radio attempts are outside this theorem.",
+      "witness": "Lose the first ACK and deliver a retry. B executes once and can ACK twice.",
+      "source": {
+        "path": "proofs/CoapConfirmable/Network.lean",
+        "symbol": "replay"
+      }
+    },
+    {
+      "id": "duplicate-gate",
+      "title": "Exact effect admission gate",
+      "theorem": "CoapConfirmable.rust_first_effect_correct",
+      "statement": "The extracted gate returns true exactly when the message ID is unseen and a cache slot is available.",
+      "scope": "Local",
+      "property": "Safety",
+      "quantifies": "All duplicate and cache-room flags.",
+      "assumptions": [
+        "The wrapper supplies flags for the receiver's cache and current exchange identity."
+      ],
+      "unit": "Whether one receive may emit an effect.",
+      "boundary": "The theorem covers the gate. Frame parsing and cache expiry remain wrapper behavior.",
+      "witness": "A cache-full new request has no effect; ignoring the seen bit would admit a duplicate."
+    },
+    {
+      "id": "lost-ack-witness",
+      "title": "A lost ACK can cause a retry without a second effect",
+      "theorem": "CoapConfirmable.lost_ack_retry_has_effect_once",
+      "statement": "In the two-delivery Lean witness the protected replay keeps the seen flag and records exactly one application effect.",
+      "scope": "Local history",
+      "property": "Positive witness",
+      "quantifies": "The finite replay with two delivered requests and available cache room.",
+      "assumptions": [
+        "The two deliveries share a receiver, peer and message ID, and the cache entry persists."
+      ],
+      "unit": "Final duplicate flag and number of modeled effects.",
+      "boundary": "The witness counts effects. ACK handling is exercised separately by the host fixture.",
+      "witness": "The second CON reaches the same receiver after its first ACK is lost."
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 name = "espnow-proofs"
-defaultTargets = ["Flooding", "Echo", "TwoPhaseCommit", "Hello", "LeaderElection", "Consensus", "Aodv"]
+defaultTargets = ["Flooding", "Echo", "TwoPhaseCommit", "Hello", "LeaderElection", "Consensus", "Aodv", "CoapConfirmable", "Trickle", "TagAggregation", "GCounter", "SprayAndWait", "PagedDissemination", "CtpCollection", "DistributedSnapshot", "StabilizingRing", "PushSum", "FtspSync", "SixpSchedule", "OrwForwarding", "BeaconEtx", "BcpCollection"]
 
 [[require]]
 name = "aeneas"
@@ -34,3 +34,63 @@ globs = ["Consensus.+"]
 [[lean_lib]]
 name = "Aodv"
 globs = ["Aodv.+"]
+
+[[lean_lib]]
+name = "CoapConfirmable"
+globs = ["CoapConfirmable.+"]
+
+[[lean_lib]]
+name = "Trickle"
+globs = ["Trickle.+"]
+
+[[lean_lib]]
+name = "TagAggregation"
+globs = ["TagAggregation.+"]
+
+[[lean_lib]]
+name = "GCounter"
+globs = ["GCounter.+"]
+
+[[lean_lib]]
+name = "SprayAndWait"
+globs = ["SprayAndWait.+"]
+
+[[lean_lib]]
+name = "PagedDissemination"
+globs = ["PagedDissemination.+"]
+
+[[lean_lib]]
+name = "CtpCollection"
+globs = ["CtpCollection.+"]
+
+[[lean_lib]]
+name = "DistributedSnapshot"
+globs = ["DistributedSnapshot.+"]
+
+[[lean_lib]]
+name = "StabilizingRing"
+globs = ["StabilizingRing.+"]
+
+[[lean_lib]]
+name = "PushSum"
+globs = ["PushSum.+"]
+
+[[lean_lib]]
+name = "FtspSync"
+globs = ["FtspSync.+"]
+
+[[lean_lib]]
+name = "SixpSchedule"
+globs = ["SixpSchedule.+"]
+
+[[lean_lib]]
+name = "OrwForwarding"
+globs = ["OrwForwarding.+"]
+
+[[lean_lib]]
+name = "BeaconEtx"
+globs = ["BeaconEtx.+"]
+
+[[lean_lib]]
+name = "BcpCollection"
+globs = ["BcpCollection.+"]

@@ -1,0 +1,7 @@
+{
+  "path": "protocols/push-sum/src/transition.rs",
+  "before": "let carry = value / 2;",
+  "after": "let carry = value / 3;",
+  "test": "pinned_push_sum_fixtures",
+  "proof_error": "Rust Push-Sum split differs from the Lean specification"
+}

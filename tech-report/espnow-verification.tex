@@ -1,7 +1,7 @@
 \documentclass[10pt,letterpaper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[top=.80in,bottom=.85in,left=.95in,right=.95in]{geometry}
-\usepackage{amsmath,amssymb,booktabs,tabularx}
+\usepackage{amsmath,amssymb,booktabs,longtable,tabularx}
 \usepackage[hidelinks,pdfusetitle]{hyperref}
 \usepackage{microtype}
 \hypersetup{pdfsubject={Technical report}}
@@ -14,12 +14,12 @@
 
 \title{Formally Verified Network and Distributed System Protocols for ESP32-Based Multi-Hop Wireless Networks}
 \author{}
-\date{\textsc{Technical Report}\enspace\textbullet\enspace 10 December 2026}
+\date{\textsc{Technical Report}\enspace\textbullet\enspace 11 December 2026}
 
 \begin{document}
 \maketitle
 \begin{abstract}
-We present what is, to our knowledge, the first set of machine-checked local and network-level guarantees tied to the firmware implementations of a protocol suite for a low-power wireless mesh-networking platform. An event-and-action interface inherited from PyWiSim lets the same seven Rust protocol libraries run in a multi-device host simulator and in ESP32-C3 firmware, which uses \ESP{} for radio communication. Charon and Aeneas translate selected Rust decisions into Lean, where correspondence proofs connect local behavior to network theorems under explicit state and delivery assumptions. The checked results cover Hello's timer schedule and receipt provenance, versioned flooding's per-version broadcast bound, Echo's component-wide completion certificate, and loop freedom in AODV-style discovery. They also establish agreement under specified inputs for leader election and flood-and-majority voting, and commit authorization and decision agreement for two-phase commit. We report simulator regressions and verification timings for all seven examples and identify measurements still needed on physical radios.
+We present what is, to our knowledge, the first set of machine-checked local and network-level guarantees tied to the firmware implementations of a protocol suite for a low-power wireless mesh-networking platform. An event-and-action interface inherited from PyWiSim lets the same Rust libraries run in a multi-device host simulator and in ESP32-C3 firmware, which uses \ESP{} for radio communication. The suite contains 22 examples, with 15 additions that cover transport, dissemination, collection, snapshots, stabilization, gossip, synchronization, and schedule negotiation. Charon and Aeneas translate selected Rust decisions into Lean, where correspondence proofs connect those decisions to properties of execution models under explicit assumptions. A corpus of 44 deterministic cases exercises the 15 additions in Python, C, and Rust, including asymmetric link loss and changes in next-hop choice in a collection diamond. We report verification and build receipts separately from those simulator results and identify the measurements still needed on physical radios.
 \end{abstract}
 
 \section{Introduction}
@@ -27,14 +27,14 @@ Multi-hop wireless protocols have to decide what to relay, when to discard dupli
 
 Our starting point was the protocol/runtime separation in the PyWiSim teaching simulator \cite{pywisim}. The C project \code{ANRGUSC/espnow-protocols} carried that interface to ESP32-C3 radios \cite{crepo}. We created \code{ANRGUSC/espnow-protocols-rust} as a sibling, ported the protocol suite and shared protocol-facing API to Rust, and retained the C radio adapter \cite{rustrepo}. This preserves a narrow hardware boundary while allowing host simulation and verification of code used in the firmware build.
 
-To our knowledge, this is the first study of a protocol suite for a low-power wireless mesh-networking platform to link machine-checked single-node and network-level guarantees to the protocol code used in firmware. Our network theorems reason about finite executions without a preset bound on their length, under the state and delivery assumptions of each theorem. The shared event-and-action interface lets us test the same Rust implementations in a multi-device simulator. In firmware, the \ESP{} adapter handles radio transport and supplies the receive and timer events that drive those decisions.
+To our knowledge, this is the first study of a protocol suite for a low-power wireless mesh-networking platform to link machine-checked single-node and network-level guarantees to the protocol code used in firmware. We quantify general trace theorems over finite executions without a preset bound on their length. We state bounded universes, such as the three-node stabilizing ring result, explicitly. The shared event-and-action interface lets us test the same Rust implementations in a multi-device simulator. In firmware, the \ESP{} adapter handles radio transport and supplies the receive and timer events that drive those decisions.
 
 \paragraph{Contributions.}
 \begin{enumerate}
-\item A Rust implementation of seven examples and a protocol API that separates one node's state and decisions from radio transport, timers, and the event scheduler.
+\item Rust implementations of 22 examples and a protocol API that separates one node's state and decisions from radio transport, timers, and the event scheduler.
 \item A method for choosing verification targets from the decisions an application makes based on protocol outputs, with explicit fault assumptions and small tests that challenge the intended claims.
-\item A Rust-to-Lean verification workflow with independent specifications, local correspondence, and proofs about finite executions for seven protocols. Versioned flooding and Echo illustrate how the required network invariants differ.
-\item Simulator traces and source-mutation checks that exercise the verified paths, with per-protocol continuous integration and recorded timing boundaries.
+\item A Rust-to-Lean verification workflow with independent specifications, local correspondence, and proofs about execution histories. Versioned flooding and Echo illustrate how the required network invariants differ.
+\item Simulator traces and source-mutation checks that exercise the verified paths, with per-protocol continuous integration and recorded timing boundaries. The 15 additions share a hash-pinned Python, C, and Rust conformance corpus.
 \end{enumerate}
 
 \section{Related work}
@@ -67,7 +67,7 @@ Verdi and IronFleet demonstrate implementation-level verification of distributed
 Component & Responsibility \\
 \midrule
 \code{protocol-api/} & Shared \code{no\_std} node identifiers, events, actions, and protocol trait. \\
-\code{protocols/} & Hello, versioned flooding, Echo, AODV-style route discovery, flood-and-majority, leader election, and two-phase commit. \\
+\code{protocols/} & The seven initial implementations and 15 additions, including transport, collection, snapshot, gossip, and timing examples. \\
 \code{sim/} & Deterministic discrete-event execution with directed links, loss, duplication, delay, and jitter. \\
 \code{espnow/} & Rust FFI boundary and retained C \code{wisim} implementation for radio and dispatch. \\
 \code{examples/firmware/} & ESP-IDF entry point, peer configuration, and selection of the Rust protocol per build. \\
@@ -93,7 +93,7 @@ For example, a tight bound on the number of flood requests allows a run in which
 
 \begin{table}[htbp]
 \centering\small
-\caption{Checked properties and proof scope for all seven examples.}
+\caption{Checked properties and proof scope for the seven original examples.}
 \label{tab:targets}
 \begin{tabularx}{\linewidth}{@{}p{0.19\linewidth}YY@{}}
 \toprule
@@ -126,7 +126,7 @@ Local correctness & $\xrightarrow{\text{trace invariant}}$ & Network theorem
 \label{fig:chain}
 \end{figure}
 
-CI re-extracts with pinned tools, rejects incomplete definitions, builds the affected proof library, and audits the transitive axioms of public theorems. The audit allows Lean's standard \code{propext}, \code{Classical.choice}, and \code{Quot.sound} where used. An Echo-only change selects Echo and a Flooding-only change selects Flooding. Shared code or toolchain changes select all seven jobs. A production-source mutation tests that changing a relevant Rust decision changes what Lean checks. Each negative control checks for the expected proof failure. The approach trusts the semantics of the translated code and the boundary between the extracted decision and its production wrapper. All seven proof jobs passed at revision \code{f71ae58} \cite{suitelean}.
+CI re-extracts with pinned tools, rejects incomplete definitions, builds the affected proof library, and audits the transitive axioms of public theorems. The audit allows Lean's standard \code{propext}, \code{Classical.choice}, and \code{Quot.sound} where used. An Echo-only change selects Echo and a Flooding-only change selects Flooding. Shared code or toolchain changes select all registered proofs, and estimator changes also select both collection dependents. A production-source mutation tests that changing a relevant Rust decision changes what Lean checks. Each negative control checks for the expected proof failure. The approach trusts the semantics of the translated code and the boundary between the extracted decision and its production wrapper. The seven original proof jobs passed at revision \code{f71ae58} \cite{suitelean}.
 
 \input{results}
 \input{references}

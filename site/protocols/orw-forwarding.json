@@ -1,0 +1,277 @@
+{
+  "slug": "orw-forwarding",
+  "proof": "OrwForwarding",
+  "title": "ORW-style opportunistic forwarding",
+  "question": "Can missed overhearing produce duplicate forwards without creating a cycle?",
+  "rule": "An awake receiver can relay only onto a strictly lower frozen rank.",
+  "implementation": {
+    "model": "A forwarding lineage advances through ranks admitted by the production guard.",
+    "rust": "The adapter checks the packet wire format and the handler reserves or suppresses a forward using local wake, rank, and identity state.",
+    "hardware": "Wake state and service are fixture inputs in the fault replay. Quantifying duty-cycle cost requires a separate radio model."
+  },
+  "nodes": [
+    {
+      "id": "A",
+      "x": 110,
+      "y": 135
+    },
+    {
+      "id": "B",
+      "x": 320,
+      "y": 80
+    },
+    {
+      "id": "C",
+      "x": 320,
+      "y": 204
+    },
+    {
+      "id": "D",
+      "x": 530,
+      "y": 135
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ],
+    [
+      "A",
+      "C"
+    ],
+    [
+      "B",
+      "C"
+    ],
+    [
+      "B",
+      "D"
+    ],
+    [
+      "C",
+      "D"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "overheard",
+      "title": "Second relay overhears",
+      "steps": [
+        {
+          "event": "0 ms · A requests a broadcast",
+          "caption": "Packet A:7 carries rank 9. Source rank is fixed throughout this replay.",
+          "states": {
+            "A": "rank 9",
+            "B": "rank 4",
+            "C": "rank 6",
+            "D": "sink 0"
+          },
+          "active": [
+            "A"
+          ]
+        },
+        {
+          "event": "1 ms · B and C receive",
+          "caption": "Both awake relays improve on rank 9. B reserves a request at 2 ms and C at 5 ms.",
+          "states": {
+            "A": "rank 9",
+            "B": "wait to 2",
+            "C": "wait to 5",
+            "D": "sink 0"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "2 ms · B's timer requests a forward",
+          "caption": "B announces the same packet with rank 4.",
+          "states": {
+            "A": "rank 9",
+            "B": "forwarded",
+            "C": "wait to 5",
+            "D": "sink 0"
+          },
+          "active": [
+            "B"
+          ]
+        },
+        {
+          "event": "3 ms · C hears B's copy",
+          "caption": "C cancels its pending timer because B's rank is better.",
+          "states": {
+            "A": "rank 9",
+            "B": "forwarded",
+            "C": "suppressed",
+            "D": "sink 0"
+          },
+          "active": [
+            "B",
+            "C"
+          ]
+        },
+        {
+          "event": "4 ms · D receives A:7 from B",
+          "caption": "The sink records one logical delivery. The cancelled timer at C requests no duplicate.",
+          "states": {
+            "A": "rank 9",
+            "B": "forwarded",
+            "C": "suppressed",
+            "D": "delivered"
+          },
+          "active": [
+            "B",
+            "D"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "missed",
+      "title": "Second relay misses overhearing",
+      "steps": [
+        {
+          "event": "1 ms · B and C both reserve a forward",
+          "caption": "The rank gate admits both copies of A:7.",
+          "states": {
+            "A": "rank 9",
+            "B": "wait to 2",
+            "C": "wait to 5",
+            "D": "sink 0"
+          },
+          "active": [
+            "A",
+            "C"
+          ]
+        },
+        {
+          "event": "2 ms · The overhearing copy is lost",
+          "caption": "B requests a forward. C never receives the copy that would suppress it.",
+          "states": {
+            "A": "rank 9",
+            "B": "forwarded",
+            "C": "wait to 5",
+            "D": "sink 0"
+          },
+          "active": [
+            "B",
+            "C"
+          ],
+          "kind": "drop"
+        },
+        {
+          "event": "3 ms · D accepts the first copy",
+          "caption": "D records the identity A:7.",
+          "states": {
+            "A": "rank 9",
+            "B": "forwarded",
+            "C": "wait to 5",
+            "D": "delivered"
+          },
+          "active": [
+            "B",
+            "D"
+          ]
+        },
+        {
+          "event": "5–6 ms · C forwards and D sees a duplicate",
+          "caption": "The fixture counts two relay broadcast requests and just one sink delivery.",
+          "states": {
+            "A": "rank 9",
+            "B": "forwarded",
+            "C": "forwarded",
+            "D": "one delivery"
+          },
+          "active": [
+            "C",
+            "D"
+          ]
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "strict-rank",
+      "title": "Strict rank descent",
+      "theorem": "rust_forward_eligible_correct",
+      "statement": "The extracted guard accepts only when the receiver rank is strictly below the sender rank.",
+      "property": "Safety",
+      "scope": "Local",
+      "quantifies": "Every pair of 16-bit ranks.",
+      "assumptions": [
+        "Comparison uses the frozen ranks supplied to the guard."
+      ],
+      "unit": "One Boolean admission decision.",
+      "boundary": "Wake state, capacity and packet identity govern separate parts of the handler.",
+      "witness": "Rank 4 from 9 is eligible. A receiver at rank 4 rejects a packet carrying rank 4."
+    },
+    {
+      "id": "acyclic-lineage",
+      "title": "No cycle along an eligible lineage",
+      "theorem": "rust_positive_chain_cannot_return",
+      "statement": "A nonempty lineage of admitted forwards cannot return to its start rank. The related budget theorem bounds its length by the initial rank minus the final rank.",
+      "property": "Safety",
+      "scope": "Network",
+      "quantifies": "Every finite chain admitted by the extracted rank guard.",
+      "assumptions": [
+        "Ranks remain fixed for the lineage.",
+        "Each packet supplies its genuine previous relay rank."
+      ],
+      "unit": "Number of admitted forwarding edges, not RF transmission attempts.",
+      "boundary": "Missed overhearing can produce multiple histories for one identity. The theorem describes each chain.",
+      "witness": "Two relays each improve on rank 9. A missed suppression can produce two requested forwards."
+    },
+    {
+      "id": "rank-budget",
+      "title": "Bounded hop budget from rank",
+      "theorem": "rust_path_rank_budget",
+      "statement": "The final rank plus the number of eligible hops is at most the initial rank.",
+      "property": "Resource bound",
+      "scope": "Network",
+      "quantifies": "Every finite trace of strict decreases on the extracted guard.",
+      "assumptions": [
+        "Authentic, unchanged rank interpretation along the chain."
+      ],
+      "unit": "Hops in a single lineage.",
+      "boundary": "No delivery or bound on aggregate duplicate requests follows.",
+      "witness": "A path 9→6→4→0 uses three hops and stays within the initial rank budget."
+    }
+  ],
+  "default": "acyclic-lineage",
+  "pseudocode": "receive(p): if awake and rank < p.rank and identity is new, reserve a forward.\nif a better copy is overheard, suppress the reservation.\non its timer: request broadcast with this receiver's rank.",
+  "traceOrigin": "Selected events from the version-1 conformance fixture. Times are simulated and captions omit intermediate events.",
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim example",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/orw_forwarding.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/19_orw_forwarding"
+    }
+  ],
+  "entry": [
+    {
+      "path": "protocols/orw-forwarding/src/transition.rs",
+      "label": "Rust decision kernel"
+    },
+    {
+      "path": "protocols/orw-forwarding/src/lib.rs",
+      "label": "Rust event adapter"
+    },
+    {
+      "path": "proofs/OrwForwarding/extract.rs",
+      "label": "Charon/Aeneas extraction entry point"
+    }
+  ],
+  "tests": [
+    {
+      "path": "protocols/orw-forwarding/src/lib.rs",
+      "symbol": "pinned_fixtures",
+      "label": "Pinned ORW replay"
+    }
+  ]
+}

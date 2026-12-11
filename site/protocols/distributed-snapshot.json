@@ -1,0 +1,232 @@
+{
+  "slug": "distributed-snapshot",
+  "title": "Chandy?Lamport snapshot",
+  "question": "Which messages belong to the recorded state of a channel?",
+  "rule": "A node records local state once, marks each outgoing channel, and records data on open incoming channels until their markers arrive.",
+  "proof": "DistributedSnapshot",
+  "default": "crossing-interval",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/distributed-snapshot/src/transition.rs",
+      "symbol": "records_crossing"
+    },
+    {
+      "label": "ESP-NOW and simulator event wrapper",
+      "path": "protocols/distributed-snapshot/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "pseudocode": "on capture: record local state; send marker before later data\non FIFO delivery of data: append to lane while recording and open\non marker: capture locally if needed, then close its lane\nwhen every incoming lane closes: report snapshot",
+  "tests": [
+    {
+      "label": "Pinned FIFO versus unordered fixtures",
+      "path": "protocols/distributed-snapshot/tests/replay.rs",
+      "symbol": "pinned_snapshot_fixtures"
+    },
+    {
+      "label": "Wire marker cannot overtake earlier data",
+      "path": "protocols/distributed-snapshot/tests/runtime.rs",
+      "symbol": "wire_marker_cannot_overtake_an_earlier_data_frame"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 150,
+      "y": 140
+    },
+    {
+      "id": "B",
+      "x": 490,
+      "y": 140
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "fifo",
+      "title": "FIFO holds an overtaking marker",
+      "steps": [
+        {
+          "event": "A sends DATA 77",
+          "caption": "A requests transmission on the lane to B before it records its local state.",
+          "states": {
+            "A": "DATA seq 1 sent",
+            "B": "Idle"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B starts snapshot 7",
+          "caption": "B records its local state and sends a marker to A. Its incoming lane from A is now being recorded.",
+          "states": {
+            "A": "DATA sent",
+            "B": "Recording A lane"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "A receives B's marker",
+          "caption": "A records its local send and replies with its own marker. That marker is sequence 2 after the earlier DATA.",
+          "states": {
+            "A": "MARKER seq 2",
+            "B": "Recording A lane"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "The marker arrives early",
+          "caption": "B's FIFO adapter buffers sequence 2 while waiting for sequence 1. The logical lane stays open.",
+          "states": {
+            "A": "Snapshot complete",
+            "B": "Waiting for seq 1"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "DATA unblocks both deliveries",
+          "caption": "B logically receives sequence 1 first and records 77. The buffered marker then closes the lane.",
+          "states": {
+            "A": "Snapshot complete",
+            "B": "Crossing [77]"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unordered",
+      "title": "Unordered mode excludes crossing data",
+      "steps": [
+        {
+          "event": "Start with DATA delayed",
+          "caption": "B records local state, and A responds to B's marker. Sequence 1 is still in flight.",
+          "states": {
+            "A": "MARKER seq 2",
+            "B": "Recording A lane"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "B processes the marker early",
+          "caption": "The named unordered mode closes the lane immediately, recording an empty channel.",
+          "states": {
+            "A": "Snapshot complete",
+            "B": "Crossing []"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "The earlier DATA arrives later",
+          "caption": "B processes DATA 77 after closure and retains its empty recorded channel. The cut misses in-flight data.",
+          "states": {
+            "A": "Snapshot complete",
+            "B": "Crossing []"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "crossing-interval",
+      "title": "A recorded lane contains its crossing interval",
+      "theorem": "DistributedSnapshot.rust_channel_records_crossing_interval",
+      "statement": "For one logical lane, the recorded sequence is exactly the ordered receipt values between capture and its closing marker.",
+      "scope": "Finite directed-lane history",
+      "property": "Safety",
+      "quantifies": "Every prefix, capture-to-marker interval and suffix of logical receipts.",
+      "assumptions": [
+        "The history has one capture and one closing marker for the selected lane.",
+        "The model uses delivered order. FIFO and authentic same-run sends are needed to interpret the interval as crossing the distributed cut.",
+        "The wrapper supplies the channel identity, marker and bounded recording; this theorem models its recording guard."
+      ],
+      "unit": "Ordered channel receipt values.",
+      "boundary": "Whole-network consistent-cut refinement and bounded FIFO-buffer proofs are separate targets; marker service can stall behind a missing sequence.",
+      "witness": "The FIFO branch holds sequence 2 and records DATA 77 before closing the lane.",
+      "source": {
+        "path": "proofs/DistributedSnapshot/Network.lean",
+        "symbol": "run"
+      }
+    },
+    {
+      "id": "recording-gate",
+      "title": "Exact channel recording guard",
+      "theorem": "DistributedSnapshot.rust_records_crossing_correct",
+      "statement": "The extracted guard records a delivered value precisely when local capture has begun and the channel is still open.",
+      "scope": "Single node",
+      "property": "Refinement",
+      "quantifies": "Both Boolean flags in all four combinations.",
+      "assumptions": [
+        "The wrapper supplies recording and closed flags for the selected incoming lane."
+      ],
+      "unit": "One Boolean decision on a logical DATA delivery.",
+      "boundary": "Buffer capacity and the transport's delivery ordering lie outside the Boolean condition.",
+      "witness": "Flipping the closed condition makes the crossing-message fixture fail.",
+      "source": {
+        "path": "protocols/distributed-snapshot/src/transition.rs",
+        "symbol": "records_crossing"
+      }
+    },
+    {
+      "id": "unordered-cut",
+      "title": "An early marker can miss crossing data",
+      "theorem": "DistributedSnapshot.unordered_marker_loses_crossing_message",
+      "statement": "A capture followed by a marker and then DATA 77 records an empty channel in the unordered trace model.",
+      "scope": "One directed lane",
+      "property": "Counterexample",
+      "quantifies": "The concrete capture, marker and data history.",
+      "assumptions": [
+        "Marker processing bypasses the FIFO contract."
+      ],
+      "unit": "Recorded channel contents.",
+      "boundary": "Local recording can obey its rule while the global cut misses a crossing message.",
+      "witness": "The unordered branch reproduces the same marker-overtaking distinction.",
+      "source": {
+        "path": "proofs/DistributedSnapshot/Network.lean",
+        "symbol": "run"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim implementation",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/distributed_snapshot.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/14_distributed_snapshot"
+    }
+  ]
+}

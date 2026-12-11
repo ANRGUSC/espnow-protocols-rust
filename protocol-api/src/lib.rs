@@ -105,4 +105,9 @@ pub enum Action<'a> {
 /// callback returns and delivers subsequent events outside this transition.
 pub trait Protocol {
     fn on_event(&mut self, event: Event<'_>, emit: &mut dyn FnMut(Action<'_>));
+
+    /// Dispatch with the runtime's monotonic clock in milliseconds.
+    fn on_timed_event(&mut self, _now_ms: u64, event: Event<'_>, emit: &mut dyn FnMut(Action<'_>)) {
+        self.on_event(event, emit);
+    }
 }

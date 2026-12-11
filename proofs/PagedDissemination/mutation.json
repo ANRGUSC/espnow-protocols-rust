@@ -1,0 +1,7 @@
+{
+  "path": "protocols/paged-dissemination/src/transition.rs",
+  "before": "&& actual_crc == expected_crc",
+  "after": "&& actual_crc != expected_crc",
+  "test": "pinned_object_transfer_fixtures",
+  "proof_error": "Rust page integrity gate differs from the Lean specification"
+}

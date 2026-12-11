@@ -16,7 +16,12 @@ from protocol_sequence import sequence_graph
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
 REPO = "https://github.com/ANRGUSC/espnow-protocols-rust"
-ORDER = ("hello", "flooding", "echo", "aodv", "leader-election", "consensus", "two-phase-commit")
+ORDER = (
+    "hello", "flooding", "echo", "aodv", "leader-election", "consensus", "two-phase-commit",
+    "coap-confirmable", "trickle", "tag-aggregation", "g-counter", "spray-and-wait",
+    "paged-dissemination", "ctp-collection", "distributed-snapshot", "stabilizing-ring", "push-sum",
+    "ftsp-sync", "sixp-schedule", "orw-forwarding", "beacon-etx", "bcp-collection",
+)
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 DECL = re.compile(r"^\s*(?:private\s+)?(?:theorem|lemma)\s+([\w.]+)\b")
 TOKENS = re.compile(r"/-|-/|--[^\n]*|\(|\)|\{|\}|\[|\]|:=|\bwhere\b")
@@ -241,13 +246,13 @@ def home(protocols, revision):
 </article>""")
     return document(title, "./", f"""<section class="hero"><h1>{escape(title)}</h1>
 <p>Explore how a wireless protocol implemented in Rust on an ESP-32 device behaves, then inspect what its proofs guarantee. Step through a message exchange, choose a claim, and follow it from plain English to the Rust implementation and exact Lean theorem. See which assumptions the result needs, what the simulator tests, and where the guarantee ends.</p>
-<p>All seven wireless protocol demos are written in Rust and have properties verified in Lean. Aeneas translates selected Rust logic into Lean, and CI rechecks the affected proofs when the code changes. The repository includes a multi-device host simulator and ESP32-C3 firmware.</p>
+<p>The repository includes {len(protocols)} Rust protocol demos, a multi-device host simulator, and ESP32-C3 firmware. Aeneas translates selected Rust logic into Lean, and CI rechecks affected proofs when the code changes.</p>
 <p><a class="repository-link" href="{REPO}"><img src="./assets/github-mark.svg" width="16" height="16" alt=""><span>Main repository: ANRGUSC/espnow-protocols-rust</span></a></p></section>
 <section aria-labelledby="catalog"><h2 id="catalog">Explore the protocols</h2><div class="protocol-grid">{"".join(cards)}</div></section>
-<p class="source-list after-catalog">{href(source_url(revision, "examples/firmware"), "Shared firmware example")} · {href(source_url(revision, "sim"), "Host simulator")}</p>""", masthead_end=logo)
+<p class="source-list after-catalog">{href(source_url(revision, "examples/firmware"), "Shared firmware example")} · {href(source_url(revision, "sim"), "Host simulator")} · {href(source_url(revision, "tech-report/espnow-verification.pdf"), "Technical report (PDF)")}</p>""", masthead_end=logo)
 
 
-def trace(protocol):
+def trace(protocol, revision):
     options = []
     scenarios = []
     transcripts = []
@@ -273,9 +278,13 @@ def trace(protocol):
             items.append(f"<li>{summary}</li>")
         scenarios.append(f'<section data-trace-scenario="{key}" aria-label="{title}">{"".join(frames)}</section>')
         transcripts.append(f'<h3>{title}</h3><ol>{"".join(items)}</ol>')
+    trace_note = protocol.get("traceOrigin", protocol.get("traceLabel",
+        "Illustrative trace. The event descriptions distinguish a request, its delivery, and any state or report it produces."))
+    trace_source = protocol.get("traceSource")
+    trace_link = f" {source(revision, trace_source)}" if trace_source else ""
     return f"""<section class="trace" data-trace aria-labelledby="trace-heading">
 <h2 id="trace-heading">Step through an exchange</h2>
-<p class="note">Illustrative trace. The event descriptions distinguish a request, its delivery, and any state or report it produces.</p>
+<p class="note">{escape(trace_note)}{trace_link}</p>
 <div class="trace-controls" data-controls hidden>
 <label>Scenario <select data-scenario>{"".join(options)}</select></label>
 <button type="button" data-back disabled>Back</button>
@@ -352,6 +361,14 @@ def details(protocol, revision, receipts, stale):
     declarations = audit(module)
     rust = href(source_url(revision, protocol["example"]), "Rust example folder")
     lean = href(source_url(revision, f"proofs/{module}"), "Lean proof folder")
+    upstream = []
+    for item in protocol.get("upstream", []):
+        if not re.fullmatch(r"https://github\.com/ANRGUSC/(?:PyWiSim|espnow-protocols)/(?:blob|tree)/[0-9a-f]{40}/[\w./-]+", item["url"]):
+            raise ValueError(f"{slug}: upstream sources must link to a pinned project revision")
+        upstream.append(href(item["url"], item["label"]))
+    upstream_html = " · ".join(upstream)
+    if upstream_html:
+        upstream_html = f"<p class=\"source-list\">{upstream_html}</p>"
     commit = href(f"{REPO}/commit/{revision}", revision[:9])
     evidence_html = evidence(protocol, receipts, stale, revision)
     selectors = []
@@ -376,6 +393,10 @@ def details(protocol, revision, receipts, stale):
     history = protocol.get("history")
     if history:
         history_html = f'<p>{escape(history["text"])} {href(history["url"], "Pinned PyWiSim example")}</p>'
+    elif upstream:
+        fixture = href(source_url(revision, f"fixtures/cohort/{slug}.json"), "Pinned conformance fixtures")
+        contract = href(source_url(revision, f"proofs/{module}/README.md"), "Ranked theorem targets and open obligations")
+        history_html = f'<p class="source-list">{fixture} · {contract}</p>'
     else:
         history_html = "<p>Open obligation. This page has no audited historical code counterpart.</p>"
     experiment = protocol.get("historicalEvidence")
@@ -397,8 +418,8 @@ def details(protocol, revision, receipts, stale):
     return document(f"{title} | Protocol Rosetta", "../../", f"""
 <nav class="breadcrumbs" aria-label="Breadcrumb">{href("../../", "All protocols")} <span aria-hidden="true">/</span> <span aria-current="page">{escape(title)}</span></nav>
 <header class="protocol-heading"><h1>{escape(title)}</h1><p>{escape(protocol["rule"])}</p>
-<p class="source-list">Source revision {commit} · {rust} · {lean}</p></header>
-{trace(protocol)}
+<p class="source-list">Source revision {commit} · {rust} · {lean}</p>{upstream_html}</header>
+{trace(protocol, revision)}
 <section class="claims" data-claims data-default="{escape(protocol['default'])}" aria-labelledby="guarantees">
 <h2 id="guarantees">What does the proof guarantee?</h2>
 <nav class="claim-nav" aria-label="Guarantee">{"".join(selectors)}</nav>
@@ -447,6 +468,8 @@ def main():
     assets.mkdir(parents=True, exist_ok=True)
     for filename in ("style.css", "rosetta.js", "github-mark.svg", "anrg-logo.png"):
         (assets / filename).write_bytes((SITE / "assets" / filename).read_bytes())
+    (output / "revision.json").write_text(json.dumps({"revision": revision,
+        "protocols": [protocol["slug"] for protocol in protocols]}, indent=2) + "\n", encoding="utf-8")
     print(f"Built Protocol Rosetta with {len(protocols)} protocol pages at {output}")
 
 

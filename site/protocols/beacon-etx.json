@@ -1,0 +1,44 @@
+{
+  "slug": "beacon-etx",
+  "title": "Bidirectional beacon link estimation",
+  "proof": "BeaconEtx",
+  "question": "What do the two probe directions tell a sender about its link?",
+  "rule": "Count distinct received probes in a bounded sequence window and advertise rotating reports so each peer can learn its outgoing ratio.",
+  "default": "directional-window",
+  "upstream": [
+    {"label":"Python example", "url":"https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/beacon_etx.py"},
+    {"label":"ESP-NOW C example", "url":"https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/20_beacon_etx"}
+  ],
+  "pseudocode": "probe timer → request beacon with next sequence and up to two reports\nreceive → match sender and epoch; admit a distinct probe if in window\nreport from B about A → A learns A→B, while A counts B→A locally\nage out missing or stale evidence; keep unknown separate from observed zero",
+  "entry": [
+    {"label":"Production Rust window guard", "path":"protocols/beacon-etx/src/window.rs", "symbol":"in_window"},
+    {"label":"Aeneas extraction entry point", "path":"proofs/BeaconEtx/extract.rs"},
+    {"label":"Pinned conformance fixture", "path":"fixtures/cohort/beacon-etx.json"},
+    {"label":"Lean snapshot model", "path":"proofs/BeaconEtx/Spec.lean", "symbol":"observed"},
+    {"label":"Rust estimator wrapper", "path":"protocols/beacon-etx/src/lib.rs", "symbol":"step"}
+  ],
+  "tests": [
+    {"label":"Pinned fixtures for asymmetry, rotation, stale epochs and duplicate offsets", "path":"protocols/beacon-etx/tests/replay.rs", "symbol":"replays_directional_probe_cases"},
+    {"label":"Timed estimator fixture for a silent neighbor", "path":"protocols/beacon-etx/tests/replay.rs", "symbol":"timer_allocates_sequences_and_real_time_ages_a_silent_neighbor"}
+  ],
+  "nodes":[{"id":"A","x":180,"y":135},{"id":"B","x":460,"y":135}],
+  "edges":[["A","B"]],
+  "scenarios":[
+    {"id":"asymmetric-windows","title":"Unequal directional loss", "steps":[
+      {"event":"A requests sequences 0–19", "caption":"Twenty serviced probe events request broadcasts. B has no information about an unreceived suffix until a later sequence arrives or the neighbor expires.","states":{"A":"20 requested","B":"Awaiting deliveries"}},
+      {"event":"B receives 18 of A's probes", "caption":"The newest observed sequence is 19. B counts 18 distinct offsets in sequences 0–19. B's incoming A→B estimate is 18/20.","active":["A","B"],"states":{"A":"A→B unknown","B":"A→B 18/20"}},
+      {"event":"A gets 10 B probes carrying B's report", "caption":"A receives ten of B's twenty requested probes. B's report supplies A→B=18/20 while A independently counts B→A=10/20. The one-way costs round up to 1.12 and 2.00.","active":["B","A"],"states":{"A":"A→B 18/20","B":"B→A unknown"}},
+      {"event":"A sends its reciprocal report", "caption":"B learns B→A=10/20 from A's report. Both can compute the acknowledged-link broadcast proxy 1/(0.9×0.5), rounded to 2.23 in this implementation.","active":["A","B"],"states":{"A":"B→A 10/20","B":"B→A 10/20"}}
+    ]},
+    {"id":"silent-peer","title":"Silence expires evidence", "steps":[
+      {"event":"A receives B’s newest probe", "caption":"The newest accepted B sequence is 13. A retains its receive watermark.","active":["B","A"],"states":{"A":"Saw B sequence 13","B":"Last heard"}},
+      {"event":"No new B delivery before TTL", "caption":"A's tick expires the peer. An absent ratio is unknown, distinct from an explicit zero-success report.","active":["B","A"],"kind":"drop","states":{"A":"Unknown ratio","B":"Silent"}},
+      {"event":"Old sequence 13 is replayed", "caption":"The retained epoch/sequence watermark prevents old traffic from readmitting B after expiry.","active":["B","A"],"states":{"A":"Unknown ratio","B":"Replay ignored"}}
+    ]}
+  ],
+  "claims":[
+    {"id":"directional-window","title":"Distinct, attributable window count","theorem":"BeaconEtx.rust_snapshot_sound","statement":"The modeled receiver snapshot counts distinct offsets in its partial or full observation window. Each counted offset has a logged receive from the selected sender and epoch.","scope":"Receiver snapshot","property":"Safety and resource bound","quantifies":"Every finite receipt log, sender, epoch, endpoint and successful Rust-linked snapshot selection.","assumptions":["The log holds authentic receipts. The supplied candidate offsets enumerate the canonical partial or full window."],"unit":"One distinct received probe per offset, at most min(20, endpoint + 1).","boundary":"The model filters receipts using the extracted window guard. Refinement from the mutable Rust bitmap, timeout and feedback paths is a separate obligation.","witness":"An offset repeated in the log contributes only once. A probe in another sender or epoch does not contribute.","source":{"path":"proofs/BeaconEtx/Spec.lean","symbol":"observed"}},
+    {"id":"window-guard","title":"Exactly 20 eligible offsets","theorem":"BeaconEtx.rust_window_correct","statement":"The extracted Rust window comparison admits a sequence offset exactly when it is less than 20.","scope":"Local","property":"Safety","quantifies":"Every unsigned 16-bit offset.","assumptions":["The caller supplies an offset derived in a single epoch without wrap."],"unit":"The Boolean eligibility result for one offset.","boundary":"The guard alone does not establish outgoing report freshness, statistical accuracy or actual data/ACK loss.","witness":"Sequence 1 is in range when the newest sequence is 20. Sequence 0 is outside.","source":{"path":"protocols/beacon-etx/src/window.rs","symbol":"in_window"}},
+    {"id":"duplicate-receipts","title":"Repeated receipt leaves the snapshot unchanged","theorem":"BeaconEtx.duplicates_do_not_change_observations","statement":"In the receipt-log model, prepending a probe that already appears in the log preserves the reported offsets.","scope":"Receiver snapshot model","property":"Safety","quantifies":"Every finite receipt log, prior probe, sender, epoch and window endpoint.","assumptions":["The duplicate has identical sender, epoch and sequence."],"unit":"Equality of the two reported offset lists.","boundary":"The result addresses logical receipt identity in the model. It leaves radio attempts and actual measurements outside the count.","witness":"Two deliveries of offset 1 are equivalent to one for the snapshot.","source":{"path":"proofs/BeaconEtx/Spec.lean","symbol":"observed"}}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "path": "protocols/spray-and-wait/src/transition.rs",
+  "before": "held / 2",
+  "after": "held / 3",
+  "test": "pinned_pywi_sim_fixtures",
+  "proof_error": "Rust Spray and Wait split differs from the Lean specification"
+}

@@ -2,19 +2,19 @@
 
 A Rust sibling to [ANRGUSC/espnow-protocols](https://github.com/ANRGUSC/espnow-protocols). The protocol libraries and shared API are `no_std` Rust. The ESP32-C3 firmware uses the C `wisim` adapter for ESP-NOW setup, packet I/O, callbacks, timers, and dispatch.
 
-[Browse Protocol Rosetta](https://anrgusc.github.io/espnow-protocols-rust/) to step through all seven protocols and trace each featured guarantee from its assumptions to the Rust implementation, Lean statement, and CI evidence.
+[Browse Protocol Rosetta](https://anrgusc.github.io/espnow-protocols-rust/) to step through all 22 demos and follow featured guarantees from their assumptions to the Rust implementation, Lean statement, and CI evidence. The [technical report](tech-report/espnow-verification.pdf) documents both cohorts, the verification method, and the measured results.
 
 ## Verify the Rust protocols with Lean
 
 The [Lean proofs and verification guide](proofs/README.md) live under `proofs/`. Charon and Aeneas translate selected production Rust functions for the ESP32-C3 target. Lean checks their correspondence to independent specifications and proves properties over modeled protocol histories. Each proof states its delivery and state assumptions. The host tests exercise the simulator and runtime wrappers.
 
-On Linux, install Elan and Rustup and put `charon` and `aeneas` from the [pinned Aeneas release](https://github.com/AeneasVerif/aeneas/releases/tag/nightly-2026.12.10-0a8562f) on your `PATH`. From the repository root, run the verifier with a protocol ID from the table.
+On Linux, install Elan and Rustup and put `charon` and `aeneas` from the [pinned Aeneas release](https://github.com/AeneasVerif/aeneas/releases/tag/nightly-2026.12.10-0a8562f) on your `PATH`. From the repository root, run the verifier with any catalog slug.
 
 ```sh
 bash scripts/verify-protocol flooding
 ```
 
-The script regenerates the selected protocol's Lean translation, builds its proofs with the pinned Lean toolchain, and checks the axioms used by its audited theorems. The [Lean CI workflow](.github/workflows/lean.yml) runs the affected proof targets on code changes.
+The script regenerates the selected protocol's Lean translation, builds its proofs with the pinned Lean toolchain, and checks the axioms used by its audited theorems. The [Lean CI workflow](.github/workflows/lean.yml) runs the affected proof targets on code changes. The table summarizes the original seven. The [verification matrix](docs/cohort/verification-matrix.json) links the 15 additions to exact theorem statements, source paths, and their proof jobs.
 
 | Protocol ID | What Lean proves | Proofs and assumptions |
 | --- | --- | --- |
@@ -60,7 +60,13 @@ cargo run --locked -p espnow-sim -- aodv
 cargo test --locked --workspace
 ```
 
-Replace `flooding` with any demo name below. With no argument, the simulator runs flooding. The console trace shows simulated time, send requests, and protocol reports. Most demos run on a line topology. Hello uses two nodes, and two-phase commit uses a star centered on the coordinator. For scenarios with custom links, loss, duplication, or timing, see the [simulator regression tests](sim/tests/protocols.rs).
+Replace `flooding` with any catalog slug. With no argument, the simulator runs flooding. The console trace shows simulated time, send requests, and protocol reports. Many demos run on a line topology. Hello uses two nodes, two-phase commit uses a star centered on the coordinator, and BCP uses a collection diamond. For scenarios with custom links, loss, duplication, or timing, see the [simulator regression tests](sim/tests/protocols.rs) and [cross-language fixtures](fixtures/cohort/).
+
+The [cross-language cohort](docs/cohort/conformance.md) adds `coap-confirmable`,
+`trickle`, `tag-aggregation`, `g-counter`, `spray-and-wait`,
+`paged-dissemination`, `ctp-collection`, `distributed-snapshot`,
+`stabilizing-ring`, `push-sum`, `ftsp-sync`, `sixp-schedule`,
+`orw-forwarding`, `beacon-etx`, and `bcp-collection`.
 
 | Protocol | Demo |
 | --- | --- |
@@ -78,7 +84,7 @@ The simulator records one broadcast request per protocol action. Each such reque
 
 1. Activate an ESP-IDF 5.x toolchain and install the Rust target with `rustup target add riscv32imc-unknown-none-elf`.
 2. Enter your boards' Wi-Fi MAC addresses in [`espnow/wisim/node_table.c`](espnow/wisim/node_table.c). You can read the MAC from the firmware's startup log or use the [C repository's MAC reader](https://github.com/ANRGUSC/espnow-protocols/tree/main/tools/print_mac). The same firmware image runs on every board.
-3. From the repository root, run the following commands. Set `PROTOCOL` to any name in the demo table. Flash each board with the same protocol and channel.
+3. From the repository root, run the following commands. Set `PROTOCOL` to any catalog slug. Flash each board with the same protocol and channel.
 
 ```sh
 cd examples/firmware

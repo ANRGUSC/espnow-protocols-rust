@@ -1,0 +1,12 @@
+[package]
+name = "beacon-etx"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+protocol-api = { path = "../../protocol-api" }
+
+[dev-dependencies]
+cohort-test = { path = "../../cohort-test" }

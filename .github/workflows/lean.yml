@@ -1,6 +1,14 @@
 name: Lean verification
 
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      protocol:
+        description: Optional protocol slug. Leave empty to verify the full matrix.
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -18,7 +26,15 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.sha }}
-        run: echo "protocols=$(python3 scripts/lean_affected.py "$BASE_SHA" "$HEAD_SHA")" >> "$GITHUB_OUTPUT"
+          REQUESTED: ${{ inputs.protocol }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$REQUESTED" ]]; then
+            selected=$(python3 scripts/lean_affected.py --one "$REQUESTED")
+          else
+            selected=$(python3 scripts/lean_affected.py "$BASE_SHA" "$HEAD_SHA")
+          fi
+          echo "protocols=$selected" >> "$GITHUB_OUTPUT"
 
   verify:
     needs: select
@@ -274,6 +290,18 @@ jobs:
             exit 1
           fi
           grep -F 'Rust AODV route rule differs from the Lean specification' "$RUNNER_TEMP/aodv-proof-control.log"
+
+      - name: Check the cohort mutation and restore
+        if: hashFiles(format('proofs/{0}/mutation.json', steps.target.outputs.module)) != ''
+        env:
+          PROTOCOL: ${{ matrix.protocol }}
+        run: bash scripts/check-cohort-mutation "$PROTOCOL"
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles(format('proofs/{0}/mutation.json', steps.target.outputs.module)) != ''
+        with:
+          name: lean-mutation-${{ matrix.protocol }}
+          path: ${{ runner.temp }}/cohort-mutation-${{ matrix.protocol }}
+          if-no-files-found: ignore
 
   result:
     name: Lean verification result
