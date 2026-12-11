@@ -23,6 +23,8 @@ The [two-phase commit milestone](TwoPhaseCommit/README.md) covers one transactio
 
 The [Hello milestone](Hello/README.md) covers packet framing, one-shot timer schedules, and authentic report provenance.
 
+The [leader election milestone](LeaderElection/README.md) covers the ranking rule, forwarding once per origin, and agreement under explicit delivery assumptions.
+
 For each protocol verification milestone, record wall-clock time for target selection, Rust preparation and extraction, local Lean correspondence, global proofs, simulator regressions, and CI validation. Distinguish overlapping work, runner time, and environment disruptions. Use the same phases when comparing examples.
 
 ## Network model and extraction

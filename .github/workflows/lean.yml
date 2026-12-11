@@ -194,6 +194,33 @@ jobs:
           fi
           grep -F 'Rust Hello timer differs from the Lean specification' "$RUNNER_TEMP/hello-proof-control.log"
 
+      - name: Check that reversing the leader election tie break breaks the proof
+        if: matrix.protocol == 'leader-election'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path('protocols/leader-election/src/transition.rs')
+          original = source.read_text()
+          tie = 'incoming.origin > best.origin'
+          if original.count(tie) != 1:
+              raise SystemExit('Could not locate the leader election tie break')
+          source.write_text(original.replace(tie, 'incoming.origin < best.origin'))
+          PY
+          if cargo test --locked -p leader-election leader_uses_highest_origin_on_equal_priority > "$RUNNER_TEMP/election-test-control.log" 2>&1; then
+            echo 'The reversed tie mutant unexpectedly passed' >&2
+            exit 1
+          fi
+          grep -F 'test leader_uses_highest_origin_on_equal_priority ... FAILED' "$RUNNER_TEMP/election-test-control.log"
+          bash scripts/verify-protocol leader-election --extract-only
+          if (cd proofs && lake build LeaderElection) > "$RUNNER_TEMP/election-proof-control.log" 2>&1; then
+            echo 'The reversed tie mutant unexpectedly passed the Lean proof' >&2
+            exit 1
+          fi
+          grep -F 'Rust leader ordering differs from the Lean specification' "$RUNNER_TEMP/election-proof-control.log"
+
   result:
     name: Lean verification result
     if: always()
