@@ -5,7 +5,11 @@ import subprocess
 import sys
 
 
-PROOF_TARGETS = {"echo": "proofs/Echo/", "flooding": "proofs/Flooding/"}
+PROOF_TARGETS = {
+    "echo": "proofs/Echo/",
+    "flooding": "proofs/Flooding/",
+    "two-phase-commit": "proofs/TwoPhaseCommit/",
+}
 SHARED_PREFIXES = ("protocol-api/", "sim/", "espnow/", "examples/firmware/", "proofs/Shared/")
 SHARED_FILES = {
     "Cargo.toml",

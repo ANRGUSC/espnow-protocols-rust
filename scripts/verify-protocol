@@ -2,16 +2,21 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-if [[ $# -lt 1 || $# -gt 2 || (${2:-} != '' && ${2:-} != --extract-only) ]]; then
-    echo 'Usage: bash scripts/verify-protocol {echo|flooding} [--extract-only]' >&2
+if [[ $# -lt 1 || $# -gt 2 || (${2:-} != '' && ${2:-} != --extract-only && ${2:-} != --module) ]]; then
+    echo 'Usage: bash scripts/verify-protocol PROTOCOL [--extract-only|--module]' >&2
     exit 2
 fi
 
 case "$1" in
     echo) module=Echo; entry=receive ;;
     flooding) module=Flooding; entry=handle_frame ;;
+    two-phase-commit) module=TwoPhaseCommit; entry=on_frame ;;
     *) echo "Unknown proof target: $1" >&2; exit 2 ;;
 esac
+if [[ ${2:-} == --module ]]; then
+    echo "$module"
+    exit 0
+fi
 generated="$root/proofs/$module/Generated"
 mkdir -p "$generated"
 
@@ -24,7 +29,7 @@ rustup toolchain install "$toolchain" --profile minimal \
 
 cd "$root"
 "$charon" rustc --preset=aeneas --dest-file "$generated/$1.llbc" -- \
-    --edition=2021 --crate-name "$1" --crate-type lib --target "$target" \
+    --edition=2021 --crate-name "${1//-/_}" --crate-type lib --target "$target" \
     "$root/proofs/$module/extract.rs"
 "$aeneas" -backend lean -split-files -dest "$root/proofs" \
     -subdir "$module/Generated" -namespace "$module.Generated" "$generated/$1.llbc"

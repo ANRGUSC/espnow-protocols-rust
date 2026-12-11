@@ -37,12 +37,7 @@ jobs:
       - id: target
         env:
           PROTOCOL: ${{ matrix.protocol }}
-        run: |
-          case "$PROTOCOL" in
-            echo) echo 'module=Echo' >> "$GITHUB_OUTPUT" ;;
-            flooding) echo 'module=Flooding' >> "$GITHUB_OUTPUT" ;;
-            *) exit 1 ;;
-          esac
+        run: echo "module=$(bash scripts/verify-protocol "$PROTOCOL" --module)" >> "$GITHUB_OUTPUT"
       - name: Install pinned Lean and extraction tools
         run: |
           set -euo pipefail
