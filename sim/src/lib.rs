@@ -162,7 +162,7 @@ impl<P: Protocol> Simulator<P> {
         self.nodes
             .get_mut(&at)
             .expect("scheduled node exists")
-            .on_event(event, &mut |action| {
+            .on_timed_event(self.now, event, &mut |action| {
                 outputs.push(match action {
                     Action::Broadcast(bytes) => Output::Send {
                         to: None,

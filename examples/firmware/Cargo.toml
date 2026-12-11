@@ -8,7 +8,7 @@ license.workspace = true
 [lib]
 crate-type = ["staticlib", "rlib"]
 
-[dependencies]
+[target.'cfg(target_os = "none")'.dependencies]
 protocol-api = { path = "../../protocol-api" }
 espnow = { path = "../../espnow" }
 hello = { path = "../../protocols/hello" }
@@ -18,3 +18,18 @@ aodv = { path = "../../protocols/aodv" }
 consensus = { path = "../../protocols/consensus" }
 leader-election = { path = "../../protocols/leader-election" }
 two-phase-commit = { path = "../../protocols/two-phase-commit" }
+coap-confirmable = { path = "../../protocols/coap-confirmable" }
+trickle = { path = "../../protocols/trickle" }
+tag-aggregation = { path = "../../protocols/tag-aggregation" }
+g-counter = { path = "../../protocols/g-counter" }
+spray-and-wait = { path = "../../protocols/spray-and-wait" }
+paged-dissemination = { path = "../../protocols/paged-dissemination" }
+ctp-collection = { path = "../../protocols/ctp-collection" }
+distributed-snapshot = { path = "../../protocols/distributed-snapshot" }
+stabilizing-ring = { path = "../../protocols/stabilizing-ring" }
+push-sum = { path = "../../protocols/push-sum" }
+ftsp-sync = { path = "../../protocols/ftsp-sync" }
+sixp-schedule = { path = "../../protocols/sixp-schedule" }
+orw-forwarding = { path = "../../protocols/orw-forwarding" }
+beacon-etx = { path = "../../protocols/beacon-etx" }
+bcp-collection = { path = "../../protocols/bcp-collection" }

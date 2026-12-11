@@ -62,6 +62,12 @@ cargo test --locked --workspace
 
 Replace `flooding` with any demo name below. With no argument, the simulator runs flooding. The console trace shows simulated time, send requests, and protocol reports. Most demos run on a line topology. Hello uses two nodes, and two-phase commit uses a star centered on the coordinator. For scenarios with custom links, loss, duplication, or timing, see the [simulator regression tests](sim/tests/protocols.rs).
 
+The [cross-language cohort](docs/cohort/conformance.md) adds `coap-confirmable`,
+`trickle`, `tag-aggregation`, `g-counter`, `spray-and-wait`,
+`paged-dissemination`, `ctp-collection`, `distributed-snapshot`,
+`stabilizing-ring`, `push-sum`, `ftsp-sync`, `sixp-schedule`,
+`orw-forwarding`, `beacon-etx`, and `bcp-collection`.
+
 | Protocol | Demo |
 | --- | --- |
 | `hello` | A broadcasts `hi` every two seconds after its initial timer. |

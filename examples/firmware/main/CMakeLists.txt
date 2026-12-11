@@ -1,5 +1,10 @@
 set(PROTOCOL "flooding" CACHE STRING "Rust protocol to run")
-set(PROTOCOLS hello flooding echo aodv consensus leader-election two-phase-commit)
+set(PROTOCOLS
+    hello flooding echo aodv consensus leader-election two-phase-commit
+    coap-confirmable trickle tag-aggregation g-counter spray-and-wait
+    paged-dissemination ctp-collection distributed-snapshot stabilizing-ring push-sum
+    ftsp-sync sixp-schedule orw-forwarding beacon-etx bcp-collection
+)
 if(NOT PROTOCOL IN_LIST PROTOCOLS)
     message(FATAL_ERROR "Unknown PROTOCOL '${PROTOCOL}'. Choose from ${PROTOCOLS}")
 endif()

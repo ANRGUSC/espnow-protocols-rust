@@ -1,0 +1,13 @@
+[package]
+name = "bcp-collection"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+beacon-etx = { path = "../beacon-etx" }
+protocol-api = { path = "../../protocol-api" }
+
+[dev-dependencies]
+cohort-test = { path = "../../cohort-test" }

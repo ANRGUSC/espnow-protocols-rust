@@ -13,7 +13,9 @@ jobs:
           cargo fmt --all -- --check
           cargo clippy --locked --workspace --all-targets -- -D warnings
       - name: Simulate protocols
-        run: cargo test --locked --workspace
+        run: |
+          python3 scripts/check_cohort_fixtures.py
+          cargo test --locked --workspace
       - name: Cross-compile firmware archive
         run: |
           rustup target add riscv32imc-unknown-none-elf
@@ -21,11 +23,40 @@ jobs:
           cargo build --locked --release -p espnow-firmware --target riscv32imc-unknown-none-elf
 
   esp-idf:
+    name: ESP-IDF / ${{ matrix.protocol }}
+    strategy:
+      fail-fast: false
+      matrix:
+        protocol:
+          - hello
+          - flooding
+          - echo
+          - aodv
+          - consensus
+          - leader-election
+          - two-phase-commit
+          - coap-confirmable
+          - trickle
+          - tag-aggregation
+          - g-counter
+          - spray-and-wait
+          - paged-dissemination
+          - ctp-collection
+          - distributed-snapshot
+          - stabilizing-ring
+          - push-sum
+          - ftsp-sync
+          - sixp-schedule
+          - orw-forwarding
+          - beacon-etx
+          - bcp-collection
     runs-on: ubuntu-latest
     container: espressif/idf:v5.4.2
     steps:
       - uses: actions/checkout@v4
       - name: Build and link ESP32-C3 firmware
+        env:
+          PROTOCOL: ${{ matrix.protocol }}
         shell: bash
         run: |
           curl --fail --silent --show-error --location https://sh.rustup.rs --output "$RUNNER_TEMP/espnow-rustup.sh"
@@ -33,4 +64,4 @@ jobs:
           source "$HOME/.cargo/env"
           source "$IDF_PATH/export.sh"
           cd examples/firmware
-          idf.py -D IDF_TARGET=esp32c3 -D PROTOCOL=flooding build
+          idf.py -D IDF_TARGET=esp32c3 -D PROTOCOL="$PROTOCOL" build

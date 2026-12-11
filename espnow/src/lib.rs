@@ -25,6 +25,11 @@ extern "C" {
     fn wisim_rust_log(bytes: *const u8, len: usize);
     fn wisim_rust_peers(out: *mut u8, cap: usize) -> usize;
     fn esp_random() -> u32;
+    fn esp_timer_get_time() -> i64;
+}
+
+fn now_ms() -> u64 {
+    u64::try_from(unsafe { esp_timer_get_time() }).unwrap_or_default() / 1000
 }
 
 /// Start the C dispatcher and enqueue initialization on that dispatcher.
@@ -98,7 +103,7 @@ impl<P: Protocol + Send> Runner<P> {
         if state.is_none() {
             if let Some(board) = Board::read() {
                 let protocol = state.insert(make_protocol(board));
-                protocol.on_event(Event::Start, &mut |action| self.execute(action));
+                protocol.on_timed_event(now_ms(), Event::Start, &mut |action| self.execute(action));
             }
         }
     }
@@ -136,7 +141,7 @@ impl<P: Protocol + Send> Runner<P> {
     unsafe fn dispatch(&self, event: Event<'_>) {
         let state = unsafe { &mut *self.state.get() };
         if let Some(protocol) = state {
-            protocol.on_event(event, &mut |action| self.execute(action));
+            protocol.on_timed_event(now_ms(), event, &mut |action| self.execute(action));
         }
     }
 
