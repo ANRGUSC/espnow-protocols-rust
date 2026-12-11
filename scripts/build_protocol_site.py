@@ -204,7 +204,7 @@ def graph(protocol, step, compact=False):
     return f'<svg class="{classes}" viewBox="{view}" aria-hidden="true">{"".join(line_elements + event_elements + node_elements)}</svg>'
 
 
-def document(title, prefix, body):
+def document(title, prefix, body, *, masthead_end=""):
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -216,7 +216,7 @@ def document(title, prefix, body):
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
-<header class="masthead"><div class="wrap"><a class="brand" href="{prefix}index.html"><span class="brand-mark" aria-hidden="true"></span>Protocol Rosetta</a></div></header>
+<header class="masthead"><div class="wrap"><a class="brand" href="{prefix}index.html"><span class="brand-mark" aria-hidden="true"></span>Protocol Rosetta</a>{masthead_end}</div></header>
 <main class="wrap" id="main">{body}</main>
 <footer class="site-footer"><div class="wrap">{href(REPO, "ANRGUSC / espnow-protocols-rust")}</div></footer>
 </body>
@@ -226,6 +226,7 @@ def document(title, prefix, body):
 
 def home(protocols, revision):
     title = "ESPNOW Network Protocols in Rust with Lean Proofs"
+    logo = '<img class="anrg-logo" src="./assets/anrg-logo.png" width="42" height="42" alt="ANRG">'
     cards = []
     for protocol in protocols:
         slug = protocol["slug"]
@@ -243,7 +244,7 @@ def home(protocols, revision):
 <p>All seven wireless protocol demos are written in Rust and have properties verified in Lean. Aeneas translates selected Rust logic into Lean, and CI rechecks the affected proofs when the code changes. The repository includes a host simulator and ESP32-C3 firmware.</p>
 <p><a class="repository-link" href="{REPO}"><img src="./assets/github-mark.svg" width="16" height="16" alt=""><span>Main repository: ANRGUSC/espnow-protocols-rust</span></a></p></section>
 <section aria-labelledby="catalog"><h2 id="catalog">Explore the protocols</h2><div class="protocol-grid">{"".join(cards)}</div></section>
-<p class="source-list after-catalog">{href(source_url(revision, "examples/firmware"), "Shared firmware example")} · {href(source_url(revision, "sim"), "Host simulator")}</p>""")
+<p class="source-list after-catalog">{href(source_url(revision, "examples/firmware"), "Shared firmware example")} · {href(source_url(revision, "sim"), "Host simulator")}</p>""", masthead_end=logo)
 
 
 def trace(protocol):
@@ -439,11 +440,13 @@ def main():
     for protocol in protocols:
         slug = protocol["slug"]
         pages[output / "protocols" / slug / "index.html"] = details(protocol, revision, receipts, slug in stale)
-    for filename in ("style.css", "rosetta.js", "github-mark.svg"):
-        pages[output / "assets" / filename] = read(f"site/assets/{filename}")
     for path, content in pages.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
+    assets = output / "assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    for filename in ("style.css", "rosetta.js", "github-mark.svg", "anrg-logo.png"):
+        (assets / filename).write_bytes((SITE / "assets" / filename).read_bytes())
     print(f"Built Protocol Rosetta with {len(protocols)} protocol pages at {output}")
 
 

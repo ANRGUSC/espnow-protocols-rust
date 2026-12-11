@@ -60,9 +60,10 @@ p { margin-bottom: .85em; }
 li + li { margin-top: .25em; }
 
 .masthead { background: var(--marine); color: var(--white); }
-.masthead > .wrap { padding-block: .85rem; }
+.masthead > .wrap { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: .85rem; }
 .masthead a { color: var(--mint); }
 .masthead a:focus-visible { outline-color: var(--amber); }
+.anrg-logo { display: block; flex: none; border-radius: 6px; }
 .brand {
   display: inline-flex;
   align-items: center;
