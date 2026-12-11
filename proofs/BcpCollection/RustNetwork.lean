@@ -38,7 +38,7 @@ theorem rust_eligible_maximum (options : List Rated) (chosen : Rated)
   rw [← sameView] at bounds
   refine ⟨by simpa [view] using bounds.1, ?_⟩
   intro candidate listed
-  exact bounds.2 (view candidate) (List.mem_map_of_mem _ listed)
+  exact bounds.2 (view candidate) (List.mem_map.mpr ⟨candidate, listed, rfl⟩)
 
 theorem rust_waits_iff_no_positive (options : List Rated) (chosen : Rated)
     (run : rustScan (0, 0#i64) options = .ok chosen) :
@@ -55,7 +55,7 @@ theorem rust_waits_iff_no_positive (options : List Rated) (chosen : Rated)
     obtain ⟨original, eligible, rfl⟩ := List.mem_map.mp listed
     exact ⟨original, eligible, hasScore⟩
   · rintro ⟨candidate, listed, positive⟩
-    exact waiting.mpr ⟨view candidate, List.mem_map_of_mem _ listed, positive⟩
+    exact waiting.mpr ⟨view candidate, List.mem_map.mpr ⟨candidate, listed, rfl⟩, positive⟩
 
 theorem rust_retains_maximal_incumbent (current chosen : Rated) (options : List Rated)
     (run : rustScan current options = .ok chosen)
