@@ -205,13 +205,12 @@ def graph(protocol, step, compact=False):
 
 
 def document(title, prefix, body):
-    page_title = "Protocol Rosetta" if title == "Protocol Rosetta" else f"{title} | Protocol Rosetta"
     return f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{escape(page_title)}</title>
+  <title>{escape(title)}</title>
   <link rel="stylesheet" href="{prefix}assets/style.css">
   <script defer src="{prefix}assets/rosetta.js"></script>
 </head>
@@ -226,6 +225,7 @@ def document(title, prefix, body):
 
 
 def home(protocols, revision):
+    title = "ESPNOW Network Protocols in Rust with Lean Proofs"
     cards = []
     for protocol in protocols:
         slug = protocol["slug"]
@@ -238,9 +238,8 @@ def home(protocols, revision):
 <div class="card-copy"><h3>{escape(protocol["title"])}</h3><p>{escape(protocol["question"])}</p>
 <div class="card-actions">{href(route, "Explore protocol")} {href(rust, "Rust example folder")} {href(lean, "Lean proof folder")}</div></div>
 </article>""")
-    intro = """<section class="hero"><h1>Protocol Rosetta</h1>
-<p>Explore how a wireless protocol behaves, then inspect what its proofs guarantee. Step through a message exchange, choose a claim, and follow it from plain English to the Rust implementation and exact Lean theorem. See which assumptions the result needs, what the simulator tests, and where the guarantee ends.</p>"""
-    return document("Protocol Rosetta", "./", f"""{intro}
+    return document(title, "./", f"""<section class="hero"><h1>{escape(title)}</h1>
+<p>Explore how a wireless protocol behaves, then inspect what its proofs guarantee. Step through a message exchange, choose a claim, and follow it from plain English to the Rust implementation and exact Lean theorem. See which assumptions the result needs, what the simulator tests, and where the guarantee ends.</p>
 <p>{href(REPO, "Main repository")}</p></section>
 <section aria-labelledby="catalog"><h2 id="catalog">Explore the protocols</h2><div class="protocol-grid">{"".join(cards)}</div></section>
 <p class="source-list after-catalog">{href(source_url(revision, "examples/firmware"), "Shared firmware example")} · {href(source_url(revision, "sim"), "Host simulator")}</p>""")
@@ -393,7 +392,7 @@ def details(protocol, revision, receipts, stale):
     pseudo = protocol["pseudocode"]
     if isinstance(pseudo, list):
         pseudo = "\n".join(pseudo)
-    return document(title, "../../", f"""
+    return document(f"{title} | Protocol Rosetta", "../../", f"""
 <nav class="breadcrumbs" aria-label="Breadcrumb">{href("../../", "All protocols")} <span aria-hidden="true">/</span> <span aria-current="page">{escape(title)}</span></nav>
 <header class="protocol-heading"><h1>{escape(title)}</h1><p>{escape(protocol["rule"])}</p>
 <p class="source-list">Source revision {commit} · {rust} · {lean}</p></header>
