@@ -221,6 +221,33 @@ jobs:
           fi
           grep -F 'Rust leader ordering differs from the Lean specification' "$RUNNER_TEMP/election-proof-control.log"
 
+      - name: Check that accepting tied votes breaks the majority proof
+        if: matrix.protocol == 'consensus'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path('protocols/consensus/src/transition.rs')
+          original = source.read_text()
+          rule = 'ones > total / 2'
+          if original.count(rule) != 1:
+              raise SystemExit('Could not locate the strict majority rule')
+          source.write_text(original.replace(rule, 'ones >= total / 2'))
+          PY
+          if cargo test --locked -p consensus flood_and_majority_breaks_a_tie_to_false_and_latches_it > "$RUNNER_TEMP/votes-test-control.log" 2>&1; then
+            echo 'The tied-vote mutant unexpectedly passed' >&2
+            exit 1
+          fi
+          grep -F 'test flood_and_majority_breaks_a_tie_to_false_and_latches_it ... FAILED' "$RUNNER_TEMP/votes-test-control.log"
+          bash scripts/verify-protocol consensus --extract-only
+          if (cd proofs && lake build Consensus) > "$RUNNER_TEMP/votes-proof-control.log" 2>&1; then
+            echo 'The tied-vote mutant unexpectedly passed the Lean proof' >&2
+            exit 1
+          fi
+          grep -F 'Rust majority rule differs from the Lean specification' "$RUNNER_TEMP/votes-proof-control.log"
+
   result:
     name: Lean verification result
     if: always()

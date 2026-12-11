@@ -25,6 +25,8 @@ The [Hello milestone](Hello/README.md) covers packet framing, one-shot timer sch
 
 The [leader election milestone](LeaderElection/README.md) covers the ranking rule, forwarding once per origin, and agreement under explicit delivery assumptions.
 
+The [flood-and-majority milestone](Consensus/README.md) covers vote accounting, the strict majority decision, and agreement when vote sets match at decision time.
+
 For each protocol verification milestone, record wall-clock time for target selection, Rust preparation and extraction, local Lean correspondence, global proofs, simulator regressions, and CI validation. Distinguish overlapping work, runner time, and environment disruptions. Use the same phases when comparing examples.
 
 ## Network model and extraction

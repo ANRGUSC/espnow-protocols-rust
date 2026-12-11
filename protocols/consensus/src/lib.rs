@@ -52,7 +52,7 @@ impl Protocol for Consensus {
                 };
                 emit(Action::Broadcast(&transition::encode(own)));
             }
-            Event::Timer(DECIDE) if self.decision.is_none() => {
+            Event::Timer(DECIDE) if transition::accepts(self.decision.is_some()) => {
                 let total = self.votes.iter().flatten().count();
                 let ones = self.votes.iter().flatten().filter(|&&value| value).count();
                 let decision = transition::majority(ones, total);
