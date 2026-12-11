@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+from urllib.parse import urlsplit
 
 from lean_affected import affected
 from protocol_sequence import sequence_graph
@@ -142,9 +143,25 @@ def load_protocols():
     crates = {path.parent.name for path in (ROOT / "protocols").glob("*/Cargo.toml")}
     if len(indexed) != len(protocols) or indexed.keys() != crates:
         raise ValueError(f"Protocol manifests must map crates exactly once. Missing: {sorted(crates - indexed.keys())}. Unknown: {sorted(indexed.keys() - crates)}.")
+    background = json.loads(read("site/protocol-background.json"))
+    if background.keys() != indexed.keys():
+        raise ValueError(f"Protocol background must cover every manifest. Missing: {sorted(indexed.keys() - background.keys())}. Unknown: {sorted(background.keys() - indexed.keys())}.")
     ordered = sorted(indexed, key=lambda slug: (ORDER.index(slug) if slug in ORDER else len(ORDER), slug))
     for slug in ordered:
         protocol = indexed[slug]
+        record = background[slug]
+        if not record["context"].strip() or not record["sources"]:
+            raise ValueError(f"{slug}: expected background context and at least one reference")
+        urls = set()
+        for item in record["sources"]:
+            url = urlsplit(item["url"])
+            if (
+                url.scheme != "https" or not url.hostname or url.username or url.password
+                or not item["label"].strip() or item["url"] in urls
+            ):
+                raise ValueError(f"{slug}: invalid or duplicate background reference {item!r}")
+            urls.add(item["url"])
+        protocol["background"] = record
         protocol.setdefault("example", f"protocols/{slug}")
         protocol.setdefault("language", "Rust")
         protocol.setdefault("extractor", "Aeneas")
@@ -415,10 +432,12 @@ def details(protocol, revision, receipts, stale):
     pseudo = protocol["pseudocode"]
     if isinstance(pseudo, list):
         pseudo = "\n".join(pseudo)
+    background = protocol["background"]
+    reference_items = "".join(f"<li>{href(item['url'], item['label'])}</li>" for item in background["sources"])
     return document(f"{title} | Protocol Rosetta", "../../", f"""
 <nav class="breadcrumbs" aria-label="Breadcrumb">{href("../../", "All protocols")} <span aria-hidden="true">/</span> <span aria-current="page">{escape(title)}</span></nav>
 <header class="protocol-heading"><h1>{escape(title)}</h1><p>{escape(protocol["rule"])}</p>
-<p class="source-list">Source revision {commit} · {rust} · {lean}</p>{upstream_html}</header>
+<p class="source-list">Source revision {commit} · {rust} · {lean} · {href("#background", "Background and references")}</p>{upstream_html}</header>
 {trace(protocol, revision)}
 <section class="claims" data-claims data-default="{escape(protocol['default'])}" aria-labelledby="guarantees">
 <h2 id="guarantees">What does the proof guarantee?</h2>
@@ -434,6 +453,11 @@ def details(protocol, revision, receipts, stale):
 <h3>Reproduce the checks</h3>
 <p>On Linux, install the tools from the repository’s {href(source_url(revision, "README.md") + "#verify-the-rust-protocols-with-lean", "verification guide")}. Run these commands from the checkout.</p>
 <pre>{code(f"bash scripts/verify-protocol {slug}" + chr(10) + f"cargo run --locked -p espnow-sim -- {slug}" + chr(10) + receipts["host"]["command"])}</pre>
+</section>
+<section class="representations" aria-labelledby="background">
+<h2 id="background">Protocol background and references</h2>
+<p>{escape(background["context"])}</p>
+<ul>{reference_items}</ul>
 </section>""")
 
 

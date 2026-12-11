@@ -63,6 +63,20 @@ def check_site(output: Path, revision: str | None = None) -> list[str]:
     except (OSError, ValueError, KeyError, TypeError) as failure:
         errors.append(f"Invalid revision.json {failure}")
 
+    background_path = REPO_ROOT / "site" / "protocol-background.json"
+    background = json.loads(background_path.read_text(encoding="utf-8"))
+    for slug, entry in background.items():
+        page = f"protocols/{slug}/index.html"
+        if page not in documents:
+            continue
+        document = documents[page]
+        if document.ids["background"] != 1:
+            errors.append(f"{page} must have one protocol background section")
+        links = {link for _, link in document.links}
+        for item in entry["sources"]:
+            if item["url"] not in links:
+                errors.append(f"{page} is missing background reference {item['url']}")
+
     for page, document in documents.items():
         errors.extend(f"{page} {message}" for message in document.errors)
         for anchor, count in document.ids.items():

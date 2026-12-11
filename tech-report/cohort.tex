@@ -1,96 +1,80 @@
-\section{The 15-protocol expansion}
+\section{Protocol lineage and verified behavior}
+\label{sec:catalog}
 
-We implemented the new cohort first in PyWiSim, then in C and Rust, retaining a per-node transition and a separate runtime in each language \cite{cohortpython,cohortc,cohortrust}. The portable fixture interface fixes the nodes, initial state, ordered events, logical millisecond timestamps, normalized frames, and any injected choices. A comparison checks the ordered actions and the final observable state. A broadcast, a receive, and the application effect each have their own observations. The file digests identify the 44 cases in 15 fixture files. Different native wire representations share these normalized observations. Mixed-language radio conformance requires tests of the concrete wire encoders and decoders.
+The demonstrations share a runtime interface, but their guarantees depend on different information. Dissemination keeps track of versions and message identities. Coordination draws conclusions from the replies, votes, or channel events that a node has observed. Collection relies on the freshness of information about neighbors. Each linked demo below identifies the exact Lean statements, replay assumptions, and code used for its checks.
 
-The new proof targets register 110 distinct audited declarations, counted once per fully qualified theorem or lemma named in the 15 \code{Check.lean} files. This count includes independent model lemmas and Rust correspondence results. Table~\ref{tab:cohort} identifies the operational boundaries and representative witnesses. Each title in the online catalog links its evidence to the corresponding declaration and production source.
+\subsection{Announcements, transport, and dissemination}
 
-The estimator and both collection protocols share a runtime retention rule. For an ordered pair \(A,B\), the incoming observation at \(B\) counts distinct probes that \(A\) requested in the recent sequence window. \(A\) learns its outgoing ratio from a report from \(B\). The fixture with \(18/20\) successes from \(A\) to \(B\) and \(10/20\) in reverse gives different one-way reciprocal costs. The acknowledged-link proxy uses the product and has the same value in each direction \cite{etxoriginal}. Reporting a missing or stale value as unknown keeps it separate from observing zero successes.
+\paragraph{\demo{hello}{Hello}.}
+The C/ESP-IDF Hello example supplies the direct antecedent. Periodic presence announcements also appear in MANET neighborhood discovery, where HELLO messages carry information for identifying symmetric links \cite{hellocode,nhdporiginal}. Here one broadcaster emits a fixed 17-byte frame. The local proof checks the frame and timer gate. With exact one-shot timer service, the first request is at 1000~ms and successive requests are 2000~ms apart. Authentic delivery links a receipt to an earlier broadcast by A. Loss of a timer can stop subsequent requests.
 
-The backpressure example uses a common positive rate and chooses by signed
+\paragraph{\demo{flooding}{Versioned flooding}.}
+The teaching example in PyWiSim filters by origin \cite{floodpython}. The Rust version makes freshness part of the payload protocol through a strictly increasing configuration watermark, a mechanism related to sequence-numbered flooding in OSPF \cite{floodoriginal}. The decoder and handler proofs connect valid frame bytes to a single advance and rebroadcast request. Retained state gives a per-version request bound. Convergence requires delivery of the highest version and a unique payload for it. Section~\ref{sec:floodcase} develops the counting argument and explains why it tolerates loss.
+
+\paragraph{\demo{coap-confirmable}{CoAP-style confirmable exchange}.}
+CoAP defines confirmable messages, retransmission with backoff, and duplicate detection \cite{coaporiginal}. The demo isolates one outstanding request and a bounded cache keyed by peer and message ID. The extracted first-effect guard checks both cache room and identity absence. The proof counts at most one effect within the lifetime that protects the retained identity. In the lost-ACK trace, the retry gets another acknowledgment and the receiver records one effect. Expiry, reuse, and capacity cases exercise the limits of that lifetime.
+
+\paragraph{\demo{trickle}{Trickle}.}
+Trickle originated as a way to propagate code in wireless sensor networks. Its later RFC specifies the adaptive interval and redundancy suppression as a general algorithm \cite{tricklepaper,trickleoriginal}. The extracted decision checks time eligibility and redundancy. A retained generation marker consumes the modeled decision opportunity at most once per interval, including when the node suppresses a send. The fixture exercises the listen-only first half, suppression at equality with a finite redundancy constant, the unbounded setting, and an old callback after reset.
+
+\paragraph{\demo{paged-dissemination}{Paged dissemination}.}
+Deluge disseminates large objects through page-by-page exchange in a sensor network \cite{delugeoriginal}. The demo uses one known publisher and in-memory staging. The extracted readiness check requires the necessary chunks and a matching computed CRC. The history result derives coverage of all required pages from position-indexed certificates. A corrupt page is rejected and repaired, old-version chunks are ignored, and a missing final chunk prevents staging. The staged certificate establishes completeness under the manifest premises. CRC equality is an integrity check within that model.
+
+\subsection{Coordination, agreement, and replicated state}
+
+\paragraph{\demo{echo}{Echo}.}
+Chang's Echo algorithms and Dijkstra and Scholten's termination detector use outward propagation and feedback to reason about work spread across a graph \cite{chang,ds}. The demo uses a single fresh run and explicit rejection across non-parent edges. It checks frame decisions, stable parent choice, consumption of replies, and terminal action uniqueness. Under authentic delivery on fixed symmetric neighbors, a root report certifies completion throughout its configured component. Section~\ref{sec:echocase} develops the causal argument and the missing-reply trace.
+
+\paragraph{\demo{leader-election}{Leader election}.}
+Chang and Roberts study extrema-based election on a ring, and OSPF uses priority and router ID for designated-router election \cite{electionoriginal,ospfelection}. The demo floods fixed candidates and ranks by priority and then origin. Its extracted decisions implement the rank and forward-once rules. Nodes that admit the global maximum retain the same leader. Timed reports can differ when some observers have yet to receive that candidate. The line fixture exercises an equal-priority tie and chooses C at all three nodes.
+
+\paragraph{\demo{consensus}{Flood-and-majority}.}
+The PyWiSim demo floods ballots and decides from the votes available at a local timer \cite{majoritypython}. Classical agreement in the presence of faults supplies the wider problem context \cite{majorityoriginal}. This demo counts the first ballot per origin, latches its first decision, and resolves a tie to false. Observers with matching authentic origin sets at their deciding events agree. Two isolated voters can decide differently. The agreement premise therefore concerns the observations at the timer.
+
+\paragraph{\demo{two-phase-commit}{Two-phase commit}.}
+Gray's transaction work describes the two-phase structure, and Gray and Lamport analyze its blocking behavior \cite{grayoriginal,commitcontext}. For the demo's one fresh transaction, each configured participant fills one vote slot and all must vote YES to authorize commit. The proof gives agreement among recorded decisions and completion when the relevant sends are served. A missing return vote can leave the coordinator and every participant undecided. The deployment contract would need durable transaction state for recovery across restarts.
+
+\paragraph{\demo{distributed-snapshot}{Distributed snapshot}.}
+The Chandy--Lamport algorithm records local state and messages in transit using markers on FIFO channels \cite{snapshotoriginal}. The extracted gate records incoming data between local capture and the corresponding channel marker. The theorem covers this recording interval for one incoming channel. Authentic FIFO delivery relates that interval to crossing messages. The fixture shows a marker overtaking data in unordered mode and the expected record when the FIFO adapter restores logical order. A full consistent-cut theorem would additionally connect all local captures, adapters, and completion.
+
+\paragraph{\demo{stabilizing-ring}{Stabilizing ring}.}
+Dijkstra's self-stabilizing ring distinguishes a bottom process from the other registers and assumes atomic moves using predecessor state \cite{ringoriginal}. The extracted local rule advances the bottom register on equality and copies the predecessor at other nodes on inequality. The bounded three-node, three-state model proves closure and settlement after two enabled moves. A cached predecessor can be stale in the radio-oriented runtime. The stale witness identifies an additional refinement obligation before applying the atomic result to that runtime.
+
+\paragraph{\demo{g-counter}{G-counter}.}
+The state-based grow-only counter uses one component per replica and merges by componentwise maximum \cite{gcounteroriginal}. The extracted merge implements that operation. With authentic final summaries and retained monotone components, each replica that receives all final components converges to their pointwise maximum. The partition-and-heal trace exercises independent increments, replay, and old summaries. Separate tests reject overflow and the wrong group.
+
+\paragraph{\demo{push-sum}{Push-Sum}.}
+Kempe, Dobra, and Gehrke use gossip over pairs of sum and weight to estimate aggregates \cite{pushoriginal}. The demo's integer split retains the remainder, and the extracted operation conserves both coordinates. The history proof counts quantities at nodes and in outstanding transfers, with each identified transfer accepted at most once. One trace preserves total mass 501 and weight 514 in that accounting, including a lost transfer of mass 150 and weight 192. The conserved quantity differs from the node-held total after loss. An averaging rate requires a separate stochastic delivery and mixing argument.
+
+\subsection{Routing, collection, and timing}
+
+\paragraph{\demo{aodv}{AODV-style discovery}.}
+AODV discovers routes on demand and ranks them by destination sequence number and hop count \cite{aodvoriginal}. Prior mechanized work proves loop freedom for an untimed AODV model \cite{aodvproof}. The demo checks compact request and reply codecs, bounded hop increments, and suppression while the request key is retained. The Rust-linked proof shows strict next-hop rank improvement for a fixed destination over authentic advertisement histories with retained tables. In the five-node line, duplicated deliveries still produce hop counts 4, 3, 2, and 1 toward E. Loss can leave the route absent.
+
+\paragraph{\demo{spray-and-wait}{Spray and Wait}.}
+Binary Spray and Wait divides a bounded copy budget on relay encounters before using direct delivery in the wait phase \cite{sprayoriginal}. The extracted half-grant operation feeds a history accounting for held and outstanding permissions. A lost grant acknowledgment and a replay create no new permissions while IDs are retained. A lost grant can strand a reservation. The fixture also checks that a holder in wait mode uses a destination contact.
+
+\paragraph{\demo{tag-aggregation}{TAG-style aggregation}.}
+TAG performs in-network aggregation by combining subtree results \cite{tagoriginal}. The extracted admission gate selects a current epoch and an expected child still pending. The complete-epoch theorem uses a fixed tree of disjoint subtrees and one sample per node to give the resulting sum and count. A duplicate report cannot fill a missing child's slot. Four contributions complete the fixture, while loss leaves the epoch incomplete.
+
+\paragraph{\demo{beacon-etx}{Beacon ETX}.}
+ETX estimates the transmission cost of a link from its forward and reverse delivery ratios \cite{etxoriginal}. The demo keeps separate observations for the two directions. For a probe sent from A to B, B counts distinct admissible sequence numbers in its incoming window, and A learns its outgoing ratio from B's report. The extracted gate bounds the admissible offsets. The history result uses authentic sender and epoch evidence for the corresponding distinct counts. A fixture gives \(18/20\) from A to B and \(10/20\) in reverse, yielding different one-way reciprocal costs and the same product-based acknowledgment cost in either direction. Stale feedback, table eviction, and silence can leave the cost unknown.
+
+\paragraph{\demo{ctp-collection}{CTP-style collection}.}
+The Collection Tree Protocol combines link estimation, an additive routing gradient, and validation on the data path \cite{ctporiginal}. The demo reuses Beacon ETX and keeps its incumbent within a hysteresis margin. The extracted strict-rank guard supports acyclicity in a fixed graph whose parent edges all descend in actual current rank. Delayed advertisements can temporarily install a two-node parent cycle. The data-path check requests repair in that trace. The fixture distinguishes improvements of 149 and 150 hundredths at the hysteresis boundary.
+
+\paragraph{\demo{bcp-collection}{Backpressure collection}.}
+The Backpressure Collection Protocol uses queue differentials and link cost to choose a next hop \cite{bcporiginal}. The demo also reuses Beacon ETX. Let \(Q_i\) be the resident queue length at node \(i\), and let \(Q_j\) be a fresh advertised queue length of neighbor \(j\), in items. Let \(E_{ij}\) be the acknowledged-link cost in hundredths, \(V\) the configured penalty multiplier, and \(R\) the common positive rate in this decision model. The scan uses the signed score
 \[
- (100(Q_i-Q_j)-V E_{ij})R ,
+\bigl(100(Q_i-Q_j)-V E_{ij}\bigr)R.
 \]
-where \(Q_i,Q_j\) are resident and freshly advertised queue lengths in items, \(E_{ij}\) is the acknowledged-link cost in hundredths, \(V\) is the penalty multiplier, and \(R\) is the common rate in the decision model \cite{bcporiginal}. The diamond exercises a change from relay C to B and back to C when the two link measurements and advertised backlogs change. Its fixture records three distinct sink deliveries and suppresses a duplicate. The accounting distinguishes queue admission, drops, logical transfers, and sink delivery. Neither this finite observation nor the maximum-score rule establishes stochastic stability.
+The selected score is the greatest positive member of the supplied eligible list. Equal scores preserve the incumbent, and the node waits when no eligible score is positive. The Rust-linked ownership model moves a logical item into transit only after a positive selection. Its ledger relates injections to queued, in-flight, delivered, and dropped items. The diamond switches relay C to B and back to C as fresh backlogs and costs change. It records three distinct sink deliveries and suppresses a duplicate. The result accounts for these modeled items independently of any claim about throughput or queue stability.
 
-\begingroup\small
-\setlength{\extrarowheight}{2pt}
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{.19\linewidth}>{\raggedright\arraybackslash}p{.38\linewidth}>{\raggedright\arraybackslash}p{.375\linewidth}@{}}
-\caption{Proof boundaries and representative conformance results for the new cohort.}\label{tab:cohort}\\
-\toprule
-Example & Rust decision boundary and execution property & Fault or control exercised in the pinned corpus \\
-\midrule
-\endfirsthead
-\toprule Example & Rust decision boundary and execution property & Fault or control exercised in the pinned corpus \\
-\midrule
-\endhead
-\bottomrule
-\endfoot
-CoAP-style exchange \cite{coaporiginal} &
-The first-effect guard combines cache room with absence of the peer/message ID. In a replay that retains that identity within its protected lifetime, duplicate receives produce at most one effect. &
-The first ACK is lost. One retry gets another ACK, but the receiver records one effect. Separate cases exercise expiry, reuse, and capacity. \\
-Trickle \cite{trickleoriginal} &
-The extracted decision checks eligibility and redundancy. In a modeled interval with a retained generation marker, the send opportunity is consumed at most once, including when suppressed. &
-Equality with the finite redundancy constant suppresses a send. A reset invalidates the old timer. The fixture includes the listen-only half and the unbounded redundancy setting. \\
-TAG-style aggregation \cite{tagoriginal} &
-The extracted admission gate selects current, pending child results. The complete-epoch theorem uses a fixed tree of disjoint subtrees and one sample per node to account for the reported sum and count. &
-A duplicate report cannot stand for a missing child. Completing four contributions gives the expected sum and count. A missing child gives an incomplete outcome. \\
-G-counter \cite{gcounteroriginal} &
-Extracted component merge takes the maximum. With retained monotone replica components and authentic final summaries, replay that receives every final component converges to their pointwise maximum. &
-Two replicas increment in a partition, then heal. Replay and old summaries leave the final totals unchanged. A separate case rejects component overflow and the wrong group. \\
-Spray-and-Wait \cite{sprayoriginal} &
-An extracted binary split conserves held and outstanding transferable permissions in the model. A unique accepted grant is credited once within the fresh run. &
-A lost grant ACK and a replay do not create permissions. Loss can strand irrevocably reserved permissions. The wait-mode node only uses a destination contact. \\
-Paged dissemination \cite{delugeoriginal} &
-The extracted readiness gate checks a page's required chunks and compares the computed and expected CRC. The manifest theorem assumes position-indexed page certificates and derives coverage of every required page. &
-Old-version chunks are ignored, a corrupt page is rejected and repaired, and a missing final chunk prevents staging. The source is fixed and storage is in memory. \\
-CTP-style collection \cite{ctporiginal} &
-A local strict-rank guard corresponds to descent. A fixed graph whose installed parent edges decrease actual current rank has no directed forwarding cycle. &
-Delayed advertisements can install a two-node parent cycle. The data-path guard issues repair. The fixture exercises the 149 versus 150 hundredths hysteresis boundary. \\
-Distributed snapshot \cite{snapshotoriginal} &
-The extracted crossing guard records data received after local capture and before that incoming marker. Relating these observations to a consistent cut assumes authentic FIFO logical channels. &
-A marker that overtakes data can hide a crossing message in unordered mode. The FIFO adapter yields the expected channel record on the same raw order. \\
-Stabilizing ring \cite{ringoriginal} &
-The extracted register operation refines one enabled atomic predecessor read. The bounded three-node, three-state model checks closure and settlement under enabled central-daemon moves. &
-Several initially enabled nodes can settle to one. A delayed predecessor cache can miss a move. The atomic result has no over-the-air refinement claim. \\
-Push-Sum \cite{pushoriginal} &
-The extracted integer split preserves sum and weight. An abstract history accounts for mass held by nodes and in outstanding transfers, with duplicate acceptance excluded. &
-The selected two-node trace retains total mass 501 and weight 514, including a lost transfer with mass 150 and weight 192. The claim gives no averaging rate. \\
-FTSP-style synchronization \cite{ftsporiginal} &
-The extracted freshness guard ties use of a conversion to the age of its sample basis. The conditional affine error theorem bounds the error by anchor error, rate error times holdover, and rounding error. &
-Synthetic skew, relay, expired holdover, near-degenerate fits, and timestamp wrap exercise acceptance and rejection. The bound assumes fit and timestamp error limits. It leaves deriving those limits from the estimator and measuring them on boards open. \\
-6P-style negotiation \cite{sixporiginal} &
-Extracted confirmation matching compares both offered coordinates. In an authentic matching exchange, completed TX and RX cells are complementary. &
-A lost last frame leaves a one-sided cell. The scoped demo exercises paired-session reset and matching logical slot service without actual TSCH scheduling. \\
-ORW-style forwarding \cite{orworiginal} &
-The extracted eligibility gate compares frozen ranks. A strict admitted lineage cannot cycle and its length is bounded by the difference between initial and final ranks. &
-Two awake relays can each request forwarding when overhearing is lost. The sink fixture records one delivery. No bound on aggregate duplicate transmissions follows. \\
-Beacon ETX \cite{etxoriginal} &
-The extracted observation window bounds the admitted sequence offsets. Distinct counts and directional attribution are described using authentic sender and epoch evidence. &
-The asymmetric 18/20 and 10/20 case separates directions. Duplicates, stale feedback, table eviction, and complete silence exercise retention. \\
-BCP collection \cite{bcporiginal} &
-The extracted strict improvement decision underpins a maximum-positive scan over the supplied fresh eligible scores. A separate modeled invariant accounts for logical items in transit and in queues. &
-The diamond changes the preferred relay twice. Equal-score, zero-score, stale and queue-full cases exercise the selector and drop policy. \\
-\end{longtable}
-\endgroup
+\paragraph{\demo{orw-forwarding}{ORW-style forwarding}.}
+ORW uses awake receivers to forward opportunistically in low-duty-cycle networks \cite{orworiginal}. The demo's extracted gate admits awake receivers at strictly lower frozen ranks. Each admitted lineage is acyclic and has a length bounded by its rank decrease. Two awake relays can both request forwarding when they fail to overhear one another. The sink fixture records one delivery. Total transmission cost would require accounting for branches as well as individual lineages.
 
-We reproduce the cross-language comparison with the pinned fixtures and check the exact selected Lean target on a Linux host with the repository's pinned tools. The catalog links each case to the implementations, theorem statements, assumptions, and check evidence.
+\paragraph{\demo{ftsp-sync}{FTSP-style synchronization}.}
+FTSP distributes a time reference and estimates clock conversion from samples \cite{ftsporiginal}. The demo uses a fixed root, an affine fit, and a limit on holdover age. The extracted guard checks that a reporting sample remains fresh. The error theorem bounds conversion error by anchor error, accumulated rate error over holdover, and rounding, given bounds for those terms. Synthetic skew, relay, expired holdover, timestamp wrap, and near-degenerate fits exercise the estimator and its gate. Establishing the error premises for physical timestamp samples remains an empirical and verification task.
 
-\begin{verbatim}
-python -B -m examples.cohort.replay beacon-etx bcp-collection
-python3 host_sim/cohort_check.py --only bcp-collection --output /tmp/bcp
-cargo test --locked -p bcp-collection
-bash scripts/verify-protocol bcp-collection
-\end{verbatim}
-
-Run the commands in the Python, C, Rust, and Rust repositories respectively.
-The \href{https://anrgusc.github.io/espnow-protocols-rust/}{Protocol Rosetta catalog}
-provides the fixture views and exact Lean signatures.
-
-\subsection{Verification timing for the 15 additions}
-The cohort started with a shared clock before setup. Host command receipts use monotonic elapsed time. GitHub Actions exposes UTC timestamps at one-second resolution, which give the step durations in Table~\ref{tab:cohort-timing}. These jobs ran in parallel on Linux runners. Their durations measure tool service within a job. We do not sum them to estimate developer effort or elapsed integration time. The Mathlib fetch and Aeneas build cache are separate steps. Mutation includes the intentional Rust regression failure, fresh extraction, the intentional Lean failure, and restored checks. The older table covers a different job shape and records its historical measurement convention.
-
-From cohort start, Python main-branch host checks finished after 9~min~32~s, the C topic-branch host and firmware checks after 17~min~23~s, and the initial Rust topic-branch host and firmware checks after 27~min~54~s. These are cumulative wall-clock checkpoints rounded to the nearest second. Local implementation could advance after the previous language's behavioral tests and push while its CI jobs ran. The first full Lean attempt finished after 41~min~31~s and exposed several extraction and correspondence errors. The successful full run finished after 54~min~22~s and took 7~min~22~s from GitHub workflow start, with all 22 selected proof jobs passing. The host and ESP-IDF checks passed at the same revision \cite{cohortfinal}.
-
-The repository preserves the first attempted full cohort run and subsequent attempts, including extraction and proof failures. It also records per-language fixture replay and build results, with separate job links for the Rust host checks and each C and Rust ESP32-C3 firmware build. There were no physical board runs. The fixture clock and any reported host durations have different units and measurement boundaries. Hands-on effort and any unrecorded local start or completion times are unavailable.
-
-\input{cohort-timing}
+\paragraph{\demo{sixp-schedule}{6P-style schedule negotiation}.}
+The 6TiSCH Operation Sublayer Protocol lets neighbors negotiate schedule cells \cite{sixporiginal}. This demo isolates one three-step ADD exchange. The extracted match compares both offered coordinates. An authentic matching exchange with completed endpoints yields complementary TX and RX cells. Losing the final frame can leave a one-sided cell. The fixture covers paired reset and logical slot service, with on-radio TSCH scheduling outside its scope.

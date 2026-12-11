@@ -1,0 +1,232 @@
+{
+  "hello": {
+    "context": "Periodic HELLO messages are a standard way for wireless nodes to announce their presence. This teaching example uses one designated broadcaster and a fixed greeting to exercise timer service and receive handling.",
+    "sources": [
+      {
+        "label": "Clausen et al., MANET Neighborhood Discovery Protocol, RFC 6130 §4.3 (2011)",
+        "url": "https://www.rfc-editor.org/rfc/rfc6130.html#section-4.3"
+      },
+      {
+        "label": "ANRG USC, C / ESP-IDF Hello example",
+        "url": "https://github.com/ANRGUSC/espnow-protocols/tree/cb558a3190f372d9a8eddd7800009eebfd65d622/examples/00_hello"
+      }
+    ]
+  },
+  "flooding": {
+    "context": "The original PyWiSim flood tracks origins. The Rust example tracks a configuration version, using the same broad freshness idea as sequence-numbered link-state flooding. OSPF additionally uses acknowledgments and retransmission.",
+    "sources": [
+      {
+        "label": "Moy, OSPF Version 2, RFC 2328 §13 (1998)",
+        "url": "https://www.rfc-editor.org/rfc/rfc2328.html#section-13"
+      },
+      {
+        "label": "ANRG USC, original PyWiSim flooding example",
+        "url": "https://github.com/ANRGUSC/PyWiSim/blob/c17352cca77f9ddcfa341d3c1eacfeb6342bcd3c/examples/flooding.py"
+      }
+    ]
+  },
+  "echo": {
+    "context": "Chang's Echo algorithms pair outward exploration with returns on a general graph. Dijkstra and Scholten independently used feedback to detect termination of a diffusing computation. This demo uses explicit cross-edge rejection and a single fresh run.",
+    "sources": [
+      {
+        "label": "Chang, Echo Algorithms (1982)",
+        "url": "https://www.cs.mcgill.ca/~carl/depthparallel.pdf"
+      },
+      {
+        "label": "Dijkstra and Scholten, Termination Detection for Diffusing Computations (1980)",
+        "url": "https://www.cs.utexas.edu/~EWD/transcriptions/EWD06xx/EWD687a.html"
+      }
+    ]
+  },
+  "aodv": {
+    "context": "AODV discovers routes on demand using requests and replies, and ranks routes by destination sequence number and hop count. This example uses a compact ESP-NOW exchange and retained route tables.",
+    "sources": [
+      {
+        "label": "Perkins, Belding-Royer, and Das, AODV Routing, RFC 3561 §§6.5–6.7 (2003)",
+        "url": "https://www.rfc-editor.org/rfc/rfc3561.html#section-6.5"
+      },
+      {
+        "label": "Bourke, van Glabbeek, and Höfner, A Mechanized Proof of Loop Freedom of the (Untimed) AODV Routing Protocol (2015)",
+        "url": "https://arxiv.org/abs/1505.05646"
+      }
+    ]
+  },
+  "leader-election": {
+    "context": "Classical extrema-based election chooses a unique ranked candidate. Chang and Roberts study this idea on a ring, and OSPF uses priority and router ID in its designated-router election. This example floods fixed candidates and reports the greatest rank observed by a local timer.",
+    "sources": [
+      {
+        "label": "Chang and Roberts, An Improved Algorithm for Decentralized Extrema-Finding in Circular Configurations of Processes (1979)",
+        "url": "https://www.cs.mcgill.ca/~carl/changandroberts.pdf"
+      },
+      {
+        "label": "Moy, OSPF Version 2, RFC 2328 §9.4 (1998)",
+        "url": "https://www.rfc-editor.org/rfc/rfc2328.html#section-9.4"
+      }
+    ]
+  },
+  "consensus": {
+    "context": "The PyWiSim example floods ballots and decides from the votes present at a local deadline. Classical agreement research frames the stronger problem of getting separated participants to agree under faults. Here agreement requires matching authentic observations at the deciding timers.",
+    "sources": [
+      {
+        "label": "Pease, Shostak, and Lamport, Reaching Agreement in the Presence of Faults (1980)",
+        "url": "https://lamport.azurewebsites.net/pubs/reaching.pdf"
+      },
+      {
+        "label": "ANRG USC, original PyWiSim flood-and-majority example",
+        "url": "https://github.com/ANRGUSC/PyWiSim/blob/c17352cca77f9ddcfa341d3c1eacfeb6342bcd3c/examples/consensus.py"
+      }
+    ]
+  },
+  "two-phase-commit": {
+    "context": "Classic two-phase commit separates voting from dissemination of a coordinator's decision. The demo uses one fresh transaction with fixed participants. A missing vote can leave it blocked.",
+    "sources": [
+      {
+        "label": "Gray, Notes on Data Base Operating Systems (1978)",
+        "url": "https://csis.pace.edu/~marchese/CS865/Papers/Gray_DBOS.pdf"
+      },
+      {
+        "label": "Gray and Lamport, Consensus on Transaction Commit (2006)",
+        "url": "https://arxiv.org/abs/cs/0408036"
+      }
+    ]
+  },
+  "coap-confirmable": {
+    "context": "CoAP confirmable messages pair retransmission with acknowledgments and duplicate detection. The demo isolates one outstanding exchange and a bounded receiver cache.",
+    "sources": [
+      {
+        "label": "Shelby, Hartke, and Bormann, The Constrained Application Protocol, RFC 7252 §§4.2 and 4.4–4.5 (2014)",
+        "url": "https://www.rfc-editor.org/rfc/rfc7252.html#section-4.2"
+      }
+    ]
+  },
+  "trickle": {
+    "context": "Trickle listens for consistent messages and suppresses redundant transmissions while adapting its interval to inconsistency. The demo uses logical intervals and a timer generation to discard stale callbacks.",
+    "sources": [
+      {
+        "label": "Levis et al., The Trickle Algorithm, RFC 6206 §4 (2011)",
+        "url": "https://www.rfc-editor.org/rfc/rfc6206.html#section-4"
+      },
+      {
+        "label": "Levis, Patel, Culler, and Shenker, Trickle: A Self-Regulating Algorithm for Code Propagation and Maintenance in Wireless Sensor Networks (2004)",
+        "url": "https://csl.stanford.edu/~pal/pubs/trickle-nsdi04/"
+      }
+    ]
+  },
+  "tag-aggregation": {
+    "context": "TAG pushes aggregation into a sensor network and combines partial results up a routing tree. The demo uses a fixed tree and collects a sum and count for each epoch.",
+    "sources": [
+      {
+        "label": "Madden, Franklin, Hellerstein, and Hong, TAG: A Tiny AGgregation Service for Ad-Hoc Sensor Networks (2002)",
+        "url": "https://db.csail.mit.edu/madden/html/madden_tag_html/"
+      }
+    ]
+  },
+  "g-counter": {
+    "context": "A G-counter is a state-based CRDT built from one grow-only component per replica. The demo exchanges bounded vectors and merges each component by maximum.",
+    "sources": [
+      {
+        "label": "Shapiro, Preguiça, Baquero, and Zawirski, A Comprehensive Study of Convergent and Commutative Replicated Data Types (2011)",
+        "url": "https://inria.hal.science/inria-00555588"
+      }
+    ]
+  },
+  "spray-and-wait": {
+    "context": "Binary Spray and Wait hands roughly half of a holder's copy budget to a relay. The demo models a bounded budget as identified permissions that can be in transit or stranded after loss.",
+    "sources": [
+      {
+        "label": "Spyropoulos, Psounis, and Raghavendra, Spray and Wait (2005)",
+        "url": "https://courses.cs.duke.edu/cps296.1/fall05/papers/paper-SpyPso.pdf"
+      }
+    ]
+  },
+  "paged-dissemination": {
+    "context": "Deluge spreads large objects in pages across a sensor network. This demo keeps the page and chunk structure with one known publisher and stages an object in memory after validation.",
+    "sources": [
+      {
+        "label": "Hui and Culler, The Dynamic Behavior of a Data Dissemination Protocol for Network Programming at Scale (2004)",
+        "url": "https://people.eecs.berkeley.edu/~culler/papers/deluge-sensys04-submitted.pdf"
+      }
+    ]
+  },
+  "ctp-collection": {
+    "context": "CTP uses link estimates and a routing gradient to collect data at a sink, with data-path validation to detect problems. The demo isolates parent hysteresis, fresh additive ranks, and repair on a gradient violation.",
+    "sources": [
+      {
+        "label": "Gnawali et al., Collection Tree Protocol (2009)",
+        "url": "https://sing.stanford.edu/site/assets/publications/sensys09gnawali.pdf"
+      }
+    ]
+  },
+  "distributed-snapshot": {
+    "context": "The Chandy–Lamport algorithm uses markers on FIFO channels to capture local states and messages in transit. This demo exposes the recording interval for an incoming channel and shows what goes wrong when a marker overtakes data.",
+    "sources": [
+      {
+        "label": "Chandy and Lamport, Distributed Snapshots (1985)",
+        "url": "https://lamport.azurewebsites.net/pubs/chandy.pdf"
+      }
+    ]
+  },
+  "stabilizing-ring": {
+    "context": "Dijkstra's ring rules use a distinguished bottom node and predecessor reads to recover a legitimate state. The checked demo result uses three nodes and atomic enabled moves. A separate trace exercises a stale predecessor read.",
+    "sources": [
+      {
+        "label": "Dijkstra, Self-Stabilizing Systems in Spite of Distributed Control (1974)",
+        "url": "https://www.cs.utexas.edu/~EWD/transcriptions/EWD04xx/EWD426.html"
+      }
+    ]
+  },
+  "push-sum": {
+    "context": "Push-Sum estimates an aggregate by gossiping pairs of sum and weight. The demo uses integer splits that keep the remainder and accounts for both resident and outstanding mass.",
+    "sources": [
+      {
+        "label": "Kempe, Dobra, and Gehrke, Gossip-Based Computation of Aggregate Information (2003)",
+        "url": "https://www.cs.cornell.edu/johannes/papers/2003/focs2003-gossip.pdf"
+      }
+    ]
+  },
+  "ftsp-sync": {
+    "context": "FTSP distributes a time reference and estimates clock conversion from timestamp samples. This demo uses a fixed root, affine fits, and a maximum holdover age.",
+    "sources": [
+      {
+        "label": "Maróti, Kusy, Simon, and Lédeczi, The Flooding Time Synchronization Protocol (2004)",
+        "url": "https://graphics.stanford.edu/courses/cs321/Private/Readings/Maroti_M_11_3_2004_The_Floodi.pdf"
+      }
+    ]
+  },
+  "sixp-schedule": {
+    "context": "6P lets neighboring 6TiSCH nodes negotiate cells. The demo isolates one three-step ADD negotiation using logical slots and channels.",
+    "sources": [
+      {
+        "label": "Wang et al., 6TiSCH Operation Sublayer Protocol, RFC 8480 §3.3 (2018)",
+        "url": "https://www.rfc-editor.org/rfc/rfc8480.html#section-3.3"
+      }
+    ]
+  },
+  "orw-forwarding": {
+    "context": "ORW uses awake receivers to forward packets opportunistically in a duty-cycled network. The demo admits an awake receiver only when its frozen rank decreases, and exercises duplicate forwarding when relays fail to overhear one another.",
+    "sources": [
+      {
+        "label": "Ghadimi et al., Opportunistic Routing in Low Duty-Cycle Wireless Sensor Networks (2014)",
+        "url": "https://research.chalmers.se/en/publication/199391"
+      }
+    ]
+  },
+  "beacon-etx": {
+    "context": "ETX uses forward and reverse delivery ratios to estimate the expected transmissions for an acknowledged link. The demo exposes the two directional probe ratios and ages their observations separately.",
+    "sources": [
+      {
+        "label": "De Couto, Aguayo, Bicket, and Morris, A High-Throughput Path Metric for Multi-Hop Wireless Routing (2003)",
+        "url": "https://pdos.csail.mit.edu/~decouto/my-papers/mobicom03.pdf"
+      }
+    ]
+  },
+  "bcp-collection": {
+    "context": "BCP makes hop-by-hop collection decisions from queue differentials and link costs. The demo uses fresh advertised backlogs, an ETX penalty, and a common link rate to exercise that decision in a diamond topology.",
+    "sources": [
+      {
+        "label": "Moeller, Sridharan, Krishnamachari, and Gnawali, Routing Without Routes (2010)",
+        "url": "https://anrg.usc.edu/www/papers/IPSN10_Moeller_Sridharan_Krishnamachari_Gnawali.pdf"
+      }
+    ]
+  }
+}

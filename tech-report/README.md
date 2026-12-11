@@ -1,6 +1,6 @@
 # Technical report
 
-[Compiled technical report](espnow-verification.pdf) and [LaTeX entry point](espnow-verification.tex). The report source also includes the [historical results](results.tex), [15-protocol expansion](cohort.tex), [timing table](cohort-timing.tex), and [references](references.tex). Use the [verification matrix](../docs/cohort/verification-matrix.json) to find pinned code and jobs for each addition, or browse the [interactive catalog](https://anrgusc.github.io/espnow-protocols-rust/).
+[Compiled technical report](espnow-verification.pdf) and [LaTeX entry point](espnow-verification.tex). The report covers the [lineage and verified behavior of all 22 demos](cohort.tex), [proof case studies and evaluation](results.tex), [integration timing](cohort-timing.tex), and [references](references.tex). Each [Protocol Rosetta page](https://anrgusc.github.io/espnow-protocols-rust/) links to the papers, standards, and historical examples relevant to its demo. The [verification matrix](../docs/cohort/verification-matrix.json) identifies pinned code and jobs for the 15 later additions.
 
 Run two passes of pdflatex from the paper directory to resolve citations and cross-references.
 
