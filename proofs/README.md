@@ -27,6 +27,8 @@ The [leader election milestone](LeaderElection/README.md) covers the ranking rul
 
 The [flood-and-majority milestone](Consensus/README.md) covers vote accounting, the strict majority decision, and agreement when vote sets match at decision time.
 
+The [AODV milestone](Aodv/README.md) covers local routing rules and loop freedom for authentic advertisement histories.
+
 For each protocol verification milestone, record wall-clock time for target selection, Rust preparation and extraction, local Lean correspondence, global proofs, simulator regressions, and CI validation. Distinguish overlapping work, runner time, and environment disruptions. Use the same phases when comparing examples.
 
 ## Network model and extraction

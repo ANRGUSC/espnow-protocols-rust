@@ -248,6 +248,33 @@ jobs:
           fi
           grep -F 'Rust majority rule differs from the Lean specification' "$RUNNER_TEMP/votes-proof-control.log"
 
+      - name: Check that reversing the hop preference breaks the AODV proof
+        if: matrix.protocol == 'aodv'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path('protocols/aodv/src/transition.rs')
+          original = source.read_text()
+          rule = 'offered.hops < old.hops'
+          if original.count(rule) != 1:
+              raise SystemExit('Could not locate the AODV hop preference')
+          source.write_text(original.replace(rule, 'offered.hops > old.hops'))
+          PY
+          if cargo test --locked -p aodv aodv_prefers_fresh_routes_then_the_shorter_hop_count > "$RUNNER_TEMP/aodv-test-control.log" 2>&1; then
+            echo 'The reversed hop preference unexpectedly passed' >&2
+            exit 1
+          fi
+          grep -F 'test aodv_prefers_fresh_routes_then_the_shorter_hop_count ... FAILED' "$RUNNER_TEMP/aodv-test-control.log"
+          bash scripts/verify-protocol aodv --extract-only
+          if (cd proofs && lake build Aodv) > "$RUNNER_TEMP/aodv-proof-control.log" 2>&1; then
+            echo 'The reversed hop preference unexpectedly passed the Lean proof' >&2
+            exit 1
+          fi
+          grep -F 'Rust AODV route rule differs from the Lean specification' "$RUNNER_TEMP/aodv-proof-control.log"
+
   result:
     name: Lean verification result
     if: always()
