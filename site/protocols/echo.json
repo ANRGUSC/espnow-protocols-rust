@@ -1,0 +1,649 @@
+{
+  "slug": "echo",
+  "title": "Echo",
+  "proof": "Echo",
+  "question": "What does the root know when it reports completion?",
+  "rule": "Join through the first configured explorer, then wait for a matching reply from every other configured neighbor before sending ECHO to your parent or reporting at the root.",
+  "example": "protocols/echo",
+  "default": "root-completion",
+  "pseudocode": "on first configured EXPLORE at non-root:\n    parent = sender; explore all remaining neighbors\non matching ECHO or REJECT from a pending neighbor:\n    clear wait; record child only for ECHO\nwhen all waits clear for the first time:\n    report at A, otherwise send ECHO to parent",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/echo/src/core.rs",
+      "symbol": "receive"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/Echo/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/Echo/Spec.lean"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/echo/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "nodes": [
+    {
+      "id": "A",
+      "x": 320,
+      "y": 74
+    },
+    {
+      "id": "B",
+      "x": 150,
+      "y": 199
+    },
+    {
+      "id": "C",
+      "x": 490,
+      "y": 199
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ],
+    [
+      "A",
+      "C"
+    ],
+    [
+      "B",
+      "C"
+    ]
+  ],
+  "tests": [
+    {
+      "label": "Simulator: one tree with crossed and duplicated exploration",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "echo_builds_one_tree_in_a_triangle_with_duplicate_messages"
+    },
+    {
+      "label": "Simulator: parent duplicate cannot finish before child",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "echo_duplicate_parent_explore_does_not_finish_before_the_child"
+    },
+    {
+      "label": "Simulator: lost reply leaves the root waiting",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "echo_finite_schedule_can_lose_the_only_reply"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "delivered",
+      "title": "Both child replies delivered",
+      "steps": [
+        {
+          "event": "A handles start timer",
+          "caption": "A is the root. It requests EXPLORE to both B and C and waits for both replies.",
+          "states": {
+            "A": "waits B, C",
+            "B": "fresh",
+            "C": "fresh"
+          }
+        },
+        {
+          "event": "A → B · EXPLORE",
+          "caption": "B joins with parent A, requests EXPLORE to C, and waits for C.",
+          "states": {
+            "A": "waits B, C",
+            "B": "parent A · waits C",
+            "C": "fresh"
+          },
+          "active": [
+            "A",
+            "B"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ]
+          ]
+        },
+        {
+          "event": "A → C · EXPLORE",
+          "caption": "C joins with parent A and requests EXPLORE to B. B and C now have crossed requests.",
+          "states": {
+            "A": "waits B, C",
+            "B": "parent A · waits C",
+            "C": "parent A · waits B"
+          },
+          "active": [
+            "A",
+            "C"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ]
+        },
+        {
+          "event": "B → C · EXPLORE",
+          "caption": "C already joined through A, so C requests REJECT to B. Neither parent edge changes.",
+          "states": {
+            "A": "waits B, C",
+            "B": "waits C",
+            "C": "waits B"
+          },
+          "active": [
+            "B",
+            "C"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ]
+        },
+        {
+          "event": "C → B · EXPLORE",
+          "caption": "B already joined through A, so B requests REJECT to C.",
+          "states": {
+            "A": "waits B, C",
+            "B": "waits C",
+            "C": "waits B"
+          },
+          "active": [
+            "C",
+            "B"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ]
+        },
+        {
+          "event": "C → B · REJECT",
+          "caption": "The matching REJECT clears B’s wait for C. B completes and requests ECHO to A.",
+          "states": {
+            "A": "waits B, C",
+            "B": "complete",
+            "C": "waits B"
+          },
+          "active": [
+            "C",
+            "B"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ],
+          "cleared": [
+            [
+              "B",
+              "C"
+            ]
+          ]
+        },
+        {
+          "event": "B → C · REJECT",
+          "caption": "The matching REJECT clears C’s wait for B. C completes and independently requests ECHO to A.",
+          "states": {
+            "A": "waits B, C",
+            "B": "complete",
+            "C": "complete"
+          },
+          "active": [
+            "B",
+            "C"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ],
+          "cleared": [
+            [
+              "B",
+              "C"
+            ],
+            [
+              "C",
+              "B"
+            ]
+          ]
+        },
+        {
+          "event": "B → A · ECHO",
+          "caption": "A clears B’s wait and records B as a child. A still waits for C.",
+          "states": {
+            "A": "waits C · child B",
+            "B": "complete",
+            "C": "complete"
+          },
+          "active": [
+            "B",
+            "A"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ],
+          "cleared": [
+            [
+              "A",
+              "B"
+            ]
+          ]
+        },
+        {
+          "event": "C → A · ECHO",
+          "caption": "A clears the final wait, records C as its second child and emits its completion report.",
+          "states": {
+            "A": "reported complete",
+            "B": "complete",
+            "C": "complete"
+          },
+          "active": [
+            "C",
+            "A"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ],
+          "cleared": [
+            [
+              "A",
+              "B"
+            ],
+            [
+              "A",
+              "C"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loss",
+      "title": "C’s child reply lost",
+      "steps": [
+        {
+          "event": "A handles start timer",
+          "caption": "A is the root. It requests EXPLORE to both B and C and waits for both replies.",
+          "states": {
+            "A": "waits B, C",
+            "B": "fresh",
+            "C": "fresh"
+          }
+        },
+        {
+          "event": "A → B · EXPLORE",
+          "caption": "B joins with parent A, requests EXPLORE to C, and waits for C.",
+          "states": {
+            "A": "waits B, C",
+            "B": "parent A · waits C",
+            "C": "fresh"
+          },
+          "active": [
+            "A",
+            "B"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ]
+          ]
+        },
+        {
+          "event": "A → C · EXPLORE",
+          "caption": "C joins with parent A and requests EXPLORE to B. B and C now have crossed requests.",
+          "states": {
+            "A": "waits B, C",
+            "B": "parent A · waits C",
+            "C": "parent A · waits B"
+          },
+          "active": [
+            "A",
+            "C"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ]
+        },
+        {
+          "event": "B → C · EXPLORE",
+          "caption": "C already joined through A, so C requests REJECT to B. Neither parent edge changes.",
+          "states": {
+            "A": "waits B, C",
+            "B": "waits C",
+            "C": "waits B"
+          },
+          "active": [
+            "B",
+            "C"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ]
+        },
+        {
+          "event": "C → B · EXPLORE",
+          "caption": "B already joined through A, so B requests REJECT to C.",
+          "states": {
+            "A": "waits B, C",
+            "B": "waits C",
+            "C": "waits B"
+          },
+          "active": [
+            "C",
+            "B"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ]
+        },
+        {
+          "event": "C → B · REJECT",
+          "caption": "The matching REJECT clears B’s wait for C. B completes and requests ECHO to A.",
+          "states": {
+            "A": "waits B, C",
+            "B": "complete",
+            "C": "waits B"
+          },
+          "active": [
+            "C",
+            "B"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ],
+          "cleared": [
+            [
+              "B",
+              "C"
+            ]
+          ]
+        },
+        {
+          "event": "B → C · REJECT",
+          "caption": "The matching REJECT clears C’s wait for B. C completes and independently requests ECHO to A.",
+          "states": {
+            "A": "waits B, C",
+            "B": "complete",
+            "C": "complete"
+          },
+          "active": [
+            "B",
+            "C"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ],
+          "cleared": [
+            [
+              "B",
+              "C"
+            ],
+            [
+              "C",
+              "B"
+            ]
+          ]
+        },
+        {
+          "event": "B → A · ECHO",
+          "caption": "A clears B’s wait and records B as a child. A still waits for C.",
+          "states": {
+            "A": "waits C · child B",
+            "B": "complete",
+            "C": "complete"
+          },
+          "active": [
+            "B",
+            "A"
+          ],
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ],
+          "cleared": [
+            [
+              "A",
+              "B"
+            ]
+          ]
+        },
+        {
+          "event": "C → A · ECHO lost",
+          "caption": "C has completed, but its reply never reaches A. The root still waits and does not report.",
+          "states": {
+            "A": "waits C · no report",
+            "B": "complete",
+            "C": "complete"
+          },
+          "active": [
+            "C",
+            "A"
+          ],
+          "kind": "drop",
+          "parents": [
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "A"
+            ]
+          ],
+          "cleared": [
+            [
+              "A",
+              "B"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "root-completion",
+      "title": "Root completion is sound",
+      "theorem": "Echo.rust_network_report_sound",
+      "statement": "An observed completion report is from A. Every node reachable from A on configured links has joined and completed by the end of the modeled execution.",
+      "property": "Safety",
+      "scope": "Network",
+      "quantifies": "Every authentic finite Rust log, recorded reporting transition and node reachable from A.",
+      "assumptions": [
+        "One fresh run with fixed symmetric neighbor sets. Each delivered frame is matched to an earlier send request in the same run."
+      ],
+      "unit": "The report action in the extracted-decision replay, with its event and snapshot.",
+      "boundary": "Packets lack a run ID. Queue losses or missing timer service can stop a report; a spoofed reply violates authenticity.",
+      "witness": "A reports only after both children have discharged its waits in the delivered triangle.",
+      "source": {
+        "path": "proofs/Echo/RustTrace.lean",
+        "symbol": "rustStep"
+      }
+    },
+    {
+      "id": "matching-replies",
+      "title": "Match replies to outstanding waits",
+      "theorem": "Echo.rust_receive_correct",
+      "statement": "The extracted receive gate matches the byte-level specification. A reply can discharge a wait only when a configured peer is awaited and the reply byte matches that immediate sender.",
+      "property": "Safety",
+      "scope": "Local",
+      "quantifies": "Every frame byte slice, sender and local decision flags.",
+      "assumptions": [
+        "The wrapper supplies configured, parent and pending flags from the local state. Only ECHO records a child."
+      ],
+      "unit": "Receive classification: ignore, join, reject, accept ECHO or accept REJECT.",
+      "boundary": "The local gate asks for matching sender metadata. Network authenticity is a separate premise.",
+      "witness": "Duplicate parent EXPLORE is ignored while a child reply remains pending."
+    },
+    {
+      "id": "terminal-once",
+      "title": "At most one terminal action",
+      "theorem": "Echo.rust_replay_terminal_at_most_once",
+      "statement": "A finite local replay emits at most one terminal action, either the root’s report or a child’s final ECHO.",
+      "property": "Resource bound",
+      "scope": "Local history",
+      "quantifies": "Every model state and finite local input list with matching node ID.",
+      "assumptions": [
+        "The completion flag and local state persist across the replay."
+      ],
+      "unit": "A terminal action in the local replay’s action list.",
+      "boundary": "A reboot starts a different replay; driver transmissions may differ from logical requests.",
+      "witness": "Replayed ECHO deliveries cannot make A report twice."
+    },
+    {
+      "id": "parent-tree",
+      "title": "Parent chains reach A",
+      "theorem": "Echo.rust_network_joined_has_root",
+      "statement": "Every joined node is A or reaches A by following its parent chain. The separate acyclicity theorem rules out a parent cycle.",
+      "property": "Safety",
+      "scope": "Network",
+      "quantifies": "Every joined node in an authentic finite Rust event log.",
+      "assumptions": [
+        "Fixed symmetric configuration, fresh run, deliveries matched to earlier sends."
+      ],
+      "unit": "Modeled first-join parent links; join times decrease along a parent chain.",
+      "boundary": "Connectivity is scoped to configured graph and does not itself imply that every node joins.",
+      "witness": "Crossed exploration in the triangle leaves B and C’s first parent A unchanged."
+    },
+    {
+      "id": "children",
+      "title": "Recorded child is a completed child",
+      "theorem": "Echo.rust_network_child_set_sound",
+      "statement": "A node listed as a child in a parent’s final children set has completed and selected that parent.",
+      "property": "Safety",
+      "scope": "Network",
+      "quantifies": "Every recorded edge in the final children sets of an authentic Rust log.",
+      "assumptions": [
+        "Fixed symmetric network, one fresh run and authentic deliveries."
+      ],
+      "unit": "Final modeled children set entry and its corresponding parent/completion state.",
+      "boundary": "The result is about accepted child ECHOs, not the reach of arbitrary radio broadcasts.",
+      "witness": "The crossed REJECTs clear waits without adding children."
+    },
+    {
+      "id": "conditional-completion",
+      "title": "Completion under service",
+      "theorem": "Echo.rust_network_serviced_completes",
+      "statement": "If A’s start timer is processed and every modeled wire request has a later matching receive in the prefix, every node in A’s component joins and completes.",
+      "property": "Conditional progress",
+      "scope": "Network",
+      "quantifies": "Every reachable node in every authentic finite Rust log whose model is serviced.",
+      "assumptions": [
+        "The log contains A’s start timer; every send has a subsequent matching receive. A weaker sufficient delivery-closure theorem is also audited."
+      ],
+      "unit": "Modeled joined and completed state for each node reachable from A.",
+      "boundary": "The adapter can lose timer or receive events and Echo has no retry path.",
+      "witness": "A two-node Lean witness drops the leaf ECHO and leaves the root waiting."
+    },
+    {
+      "id": "lost-reply",
+      "title": "A lost reply can leave the root waiting",
+      "theorem": "Echo.Examples.lost_reply_waits",
+      "statement": "There is an authentic two-node model under which the leaf completes and the root’s reply remains outstanding.",
+      "property": "Counterexample",
+      "scope": "Network",
+      "quantifies": "A concrete two-node log.",
+      "assumptions": [
+        "The child reply was requested but never delivered."
+      ],
+      "unit": "Outstanding wait and lack of a root completion report.",
+      "boundary": "This witness demonstrates the need for a progress premise.",
+      "witness": "The diagram’s loss branch uses the same distinction in a three-node triangle."
+    }
+  ],
+  "implementation": {
+    "model": "A fresh Rust-linked event log fixes symmetric neighbor sets and treats receives as authentic matches to earlier send requests. Lean models parent selection, outstanding waits, child recording and completion actions.",
+    "rust": "Extracted helpers classify frames, check start and finish conditions, and construct exact frames. The Rust wrapper supplies the node's peer flags, updates its sets, and emits unicast or report callbacks.",
+    "hardware": "The dispatcher can drop receives or timer events. This example keeps volatile state and packets carry no run ID, so loss, reset and cross-run replay affect which model assumptions hold."
+  }
+}

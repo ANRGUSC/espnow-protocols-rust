@@ -1,0 +1,347 @@
+{
+  "slug": "leader-election",
+  "title": "Leader election",
+  "proof": "LeaderElection",
+  "example": "protocols/leader-election",
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "question": "When do nodes report the same highest-ranked candidate?",
+  "rule": "Each node starts with its own candidate, forwards the first valid candidate per origin, and reports its best known candidate when its local report timer fires.",
+  "default": "maximum-after-delivery",
+  "pseudocode": "best = (own priority, own origin); seen = {own origin}\non announce timer: request broadcast(own candidate)\non valid candidate from a new origin:\n    remember origin; keep max(best, candidate) by (priority, origin)\n    request broadcast(candidate)\non report timer: report(best)",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/leader-election/src/transition.rs",
+      "symbol": "decide"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/LeaderElection/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/LeaderElection/Network.lean"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/leader-election/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "tests": [
+    {
+      "label": "Host regression: tie break, malformed candidate and conflicting duplicate",
+      "path": "protocols/leader-election/tests/candidates.rs",
+      "symbol": "leader_uses_highest_origin_on_equal_priority"
+    },
+    {
+      "label": "Simulator: election converges under full delivery",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "vote_collection_and_election_converge_when_all_messages_arrive"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 175,
+      "y": 140
+    },
+    {
+      "id": "B",
+      "x": 465,
+      "y": 140
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "winner-on-time",
+      "title": "Winning candidate delivered before reports",
+      "steps": [
+        {
+          "event": "A and B start with priority 7",
+          "caption": "Each node records itself first. Candidate rank compares priority, then the origin letter.",
+          "states": {
+            "A": "Best A · 7",
+            "B": "Best B · 7"
+          }
+        },
+        {
+          "event": "A requests its candidate broadcast",
+          "caption": "A’s announce timer requests one broadcast of A’s own candidate. B’s state has not changed yet.",
+          "states": {
+            "A": "Best A · 7",
+            "B": "Best B · 7"
+          }
+        },
+        {
+          "event": "A’s announcement reaches B",
+          "caption": "B accepts and forwards A’s delivered candidate once. B stays best because the priorities tie and B ranks above A.",
+          "active": [
+            "A",
+            "B"
+          ],
+          "states": {
+            "A": "Best A · 7",
+            "B": "Best B · 7"
+          }
+        },
+        {
+          "event": "B requests its candidate broadcast",
+          "caption": "B’s announce timer requests a broadcast of its own candidate. A’s knowledge changes only when the frame is delivered.",
+          "states": {
+            "A": "Best A · 7",
+            "B": "Best B · 7"
+          }
+        },
+        {
+          "event": "B’s announcement reaches A",
+          "caption": "A accepts B’s first frame, updates its best to B, and requests one forward. B was already best at B.",
+          "active": [
+            "B",
+            "A"
+          ],
+          "states": {
+            "A": "Best B · 7",
+            "B": "Best B · 7"
+          }
+        },
+        {
+          "event": "A’s local report timer fires",
+          "caption": "A reports B as best after these deliveries. The example requests its report timer for 10 seconds after start.",
+          "states": {
+            "A": "Reported B · 7",
+            "B": "Best B · 7"
+          }
+        },
+        {
+          "event": "B’s local report timer fires",
+          "caption": "B also reports B at its own timer.",
+          "states": {
+            "A": "Reported B · 7",
+            "B": "Reported B · 7"
+          }
+        }
+      ]
+    },
+    {
+      "id": "winner-delayed",
+      "title": "Winning candidate delivered after A’s report",
+      "steps": [
+        {
+          "event": "A and B start with priority 7",
+          "caption": "The initial candidates are unchanged. This schedule delays B’s delivery to A.",
+          "states": {
+            "A": "Best A · 7",
+            "B": "Best B · 7"
+          }
+        },
+        {
+          "event": "A requests its candidate broadcast",
+          "caption": "A’s announce timer requests one broadcast of A’s own candidate. B’s state has not changed yet.",
+          "states": {
+            "A": "Best A · 7",
+            "B": "Best B · 7"
+          }
+        },
+        {
+          "event": "A’s announcement reaches B",
+          "caption": "B accepts and forwards A’s delivered candidate once. B stays best because the priorities tie and B ranks above A.",
+          "active": [
+            "A",
+            "B"
+          ],
+          "states": {
+            "A": "Best A · 7",
+            "B": "Best B · 7"
+          }
+        },
+        {
+          "event": "B requests its candidate broadcast",
+          "caption": "B requests a broadcast at its announce timer, but the scheduler holds its delivery to A. A still knows only its own candidate.",
+          "states": {
+            "A": "Best A · 7",
+            "B": "Best B · 7"
+          }
+        },
+        {
+          "event": "A’s local report timer fires",
+          "caption": "A reports A from its incomplete knowledge. The winning candidate is still in transit to A.",
+          "states": {
+            "A": "Reported A · 7",
+            "B": "Best B · 7"
+          }
+        },
+        {
+          "event": "B’s local report timer fires",
+          "caption": "B already knows its own candidate and reports B. The two reports differ.",
+          "states": {
+            "A": "Reported A · 7",
+            "B": "Reported B · 7"
+          }
+        },
+        {
+          "event": "B’s announcement finally reaches A",
+          "caption": "A now updates its best to B and requests a forward. The already emitted report still records A.",
+          "active": [
+            "B",
+            "A"
+          ],
+          "states": {
+            "A": "Best B · 7",
+            "B": "Reported B · 7"
+          }
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "maximum-after-delivery",
+      "title": "Highest candidate after delivery",
+      "theorem": "LeaderElection.rust_global_maximum_after_delivery",
+      "statement": "In a finite receive history, a node that starts with or receives the authentic maximum candidate finishes with that candidate as its best. Nodes that all meet this condition have the same best.",
+      "property": "Safety",
+      "scope": "Network",
+      "quantifies": "Any own candidate, designated maximum and finite Rust-linked receive history.",
+      "assumptions": [
+        "Each origin has a fixed candidate and the initial, designated and received candidates are authentic.",
+        "The maximum ranks at least as high as the node’s own candidate and every received candidate, and its origin is the node’s own or occurs in the received inputs."
+      ],
+      "unit": "Equality of the final modeled best candidate to the designated maximum, ordered by priority and then origin.",
+      "source": {
+        "path": "proofs/LeaderElection/Network.lean",
+        "symbol": "global_maximum_after_delivery"
+      },
+      "boundary": "The theorem compares the stored candidate at the end of a receive prefix. Agreement between reports requires the maximum to be present at each corresponding report timer.",
+      "witness": "At priority 7 for both nodes, B wins once A receives B’s candidate. If B’s frame arrives after A’s report, A may have reported itself."
+    },
+    {
+      "id": "same-origins",
+      "title": "Same authentic origins agree",
+      "theorem": "LeaderElection.rust_same_authentic_origins_agree",
+      "statement": "Two nodes with the same known origin set and one fixed authentic candidate per origin have the same best candidate.",
+      "property": "Conditional agreement",
+      "scope": "Network",
+      "quantifies": "Any pair of finite histories from their own initial candidates, for one origin-to-candidate map.",
+      "assumptions": [
+        "Both initial candidates and all inputs come from the same authentic map.",
+        "Every origin known to one final state is known to the other and vice versa."
+      ],
+      "unit": "The best candidate in each final state.",
+      "source": {
+        "path": "proofs/LeaderElection/Network.lean",
+        "symbol": "origins"
+      },
+      "boundary": "Reception order can differ. A structurally valid frame does not establish authentic origin on its own.",
+      "witness": "Histories that deliver the same origins in opposite order can still give both nodes B."
+    },
+    {
+      "id": "history-maximum",
+      "title": "Best of accepted candidates",
+      "theorem": "LeaderElection.rust_replay_maximum",
+      "statement": "After each finite prefix, the stored candidate is the greatest among the node’s own candidate and accepted candidates.",
+      "property": "Safety",
+      "scope": "Local history",
+      "quantifies": "Any own candidate and finite Rust-linked history with its corresponding input and forward lists.",
+      "assumptions": [
+        "The history starts from the node’s own seeded candidate.",
+        "Decoded frame transitions use the extracted decision and the model’s current best."
+      ],
+      "unit": "The stored best is accepted and bounds every accepted candidate.",
+      "source": {
+        "path": "proofs/LeaderElection/Network.lean",
+        "symbol": "Maximum"
+      },
+      "boundary": "The first-seen gate retains the initial accepted candidate for each origin, so a later conflicting frame cannot revise it.",
+      "witness": "After B at priority 7 wins, a later first candidate at priority 6 cannot replace B."
+    },
+    {
+      "id": "forward-once",
+      "title": "One receive-triggered forward per origin",
+      "theorem": "LeaderElection.rust_forwards_once_per_origin",
+      "statement": "The origin list of all forwards in a finite receive history has no duplicates.",
+      "property": "Resource bound",
+      "scope": "Local history",
+      "quantifies": "Any own candidate and finite Rust-linked history starting from initialization.",
+      "assumptions": [
+        "One fresh run retains its seen set through replay."
+      ],
+      "unit": "A modeled forward request generated by a newly accepted receive.",
+      "source": {
+        "path": "proofs/LeaderElection/Network.lean",
+        "symbol": "receive"
+      },
+      "boundary": "The node’s own announcement is scheduled separately. Driver transmissions and restarts are outside this count.",
+      "witness": "A forwards B’s first candidate once. A duplicate from the same origin yields no forward even if its priority is higher."
+    },
+    {
+      "id": "candidate-wire",
+      "title": "Candidate wire format",
+      "theorem": "LeaderElection.rust_decode_correct",
+      "statement": "The extracted decoder returns exactly the specification’s result for every byte slice. A candidate is a three-byte tag-1 frame with origin A–Z and priority 1–100.",
+      "property": "Encoding",
+      "scope": "Local",
+      "quantifies": "Every Rust byte slice.",
+      "assumptions": [
+        "The specification interprets each byte as its unsigned value."
+      ],
+      "unit": "Decoded candidate or rejection, returned successfully.",
+      "source": {
+        "path": "protocols/leader-election/src/transition.rs",
+        "symbol": "decode"
+      },
+      "boundary": "Structural validation does not prove that the origin sent the candidate.",
+      "witness": "[1, 66, 7] decodes as B with priority 7, while [1, 66, 0] is rejected."
+    },
+    {
+      "id": "rank-rule",
+      "title": "Priority first, then origin",
+      "theorem": "LeaderElection.rust_promotes_correct",
+      "statement": "The Rust promotion decision matches the strict lexicographic comparison of priority and origin.",
+      "property": "Safety",
+      "scope": "Local",
+      "quantifies": "Every pair of extracted Rust candidate values.",
+      "assumptions": [
+        "The Rust byte fields are interpreted as the specification’s numeric origin and priority."
+      ],
+      "unit": "The Boolean promotion result.",
+      "source": {
+        "path": "protocols/leader-election/src/transition.rs",
+        "symbol": "promotes"
+      },
+      "boundary": "The separate first-seen gate determines whether an incoming candidate is considered.",
+      "witness": "B with priority 7 outranks A with priority 7. A with priority 8 outranks B with priority 7."
+    },
+    {
+      "id": "report-disagreement",
+      "title": "Missing delivery can split reports",
+      "theorem": "LeaderElection.absent_deliveries_can_disagree",
+      "statement": "An explicit model witness gives two different best candidates when both nodes retain only their own equal-priority candidate.",
+      "property": "Counterexample",
+      "scope": "Network",
+      "quantifies": "Two specific empty receive histories, seeded with A and B at priority 7.",
+      "assumptions": [
+        "No receives occur in either history before the compared snapshot."
+      ],
+      "unit": "Inequality of final modeled best candidates.",
+      "source": {
+        "path": "protocols/leader-election/src/lib.rs",
+        "symbol": "on_event"
+      },
+      "boundary": "The Lean witness compares best fields. The timer wrapper reads those fields when reporting, and a later receive can change the best field.",
+      "witness": "Before any delivery, A’s best is A and B’s best is B."
+    }
+  ],
+  "implementation": {
+    "model": "A fresh local receive history tracks accepted candidates and forwards. Conditional agreement and maximum-delivery results use a single fixed authentic candidate per origin.",
+    "rust": "The extracted code implements the decoder, first-seen decision and ranking. The wrapper supplies the seen set, keeps the current best, schedules announcements and reports the best at a local timer.",
+    "hardware": "ESP-NOW service can delay or lose a candidate or timer. A recorded report is a local snapshot, so an arriving maximum can change the best known candidate afterward."
+  }
+}

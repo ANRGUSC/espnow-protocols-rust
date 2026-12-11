@@ -35,6 +35,18 @@ The script regenerates the selected protocol's Lean translation, builds its proo
 | `examples/firmware/` | An ESP-IDF project that selects one Rust protocol and supplies its demo configuration. |
 | `proofs/` | The [Lean and Aeneas verification roadmap](proofs/README.md). |
 
+## Preview Protocol Rosetta locally
+
+Run the static build and its link checker from the repository root with Python 3.10 or later. The build uses Git history to distinguish the displayed source revision from the proof and host-test receipts.
+
+```sh
+python scripts/build_protocol_site.py
+python scripts/check_protocol_site.py target/rosetta-preview/espnow-protocols-rust
+python -m http.server 8000 --directory target/rosetta-preview
+```
+
+Open the [local catalog](http://localhost:8000/espnow-protocols-rust/) or jump to the [flooding broadcast bound](http://localhost:8000/espnow-protocols-rust/protocols/flooding/#broadcast-bound).
+
 ## Run the discrete-event simulator
 
 The simulator is checked into this repository in [`sim/`](sim/). Install Rust 1.85 or later and run these commands from the repository root. The simulator requires no ESP-IDF tools or hardware.

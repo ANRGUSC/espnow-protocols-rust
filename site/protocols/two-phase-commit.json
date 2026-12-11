@@ -1,0 +1,605 @@
+{
+  "slug": "two-phase-commit",
+  "title": "Two-phase commit",
+  "question": "Who may commit, and who can still be waiting?",
+  "rule": "C requests votes from P, Q and R, records the outcome after all three votes, and requests a decision unicast to each participant.",
+  "proof": "TwoPhaseCommit",
+  "default": "commit-authorization",
+  "entry": [
+    {
+      "label": "Production rust frame transition",
+      "path": "protocols/two-phase-commit/src/transition.rs",
+      "symbol": "on_frame"
+    },
+    {
+      "label": "Production rust timer transition",
+      "path": "protocols/two-phase-commit/src/transition.rs",
+      "symbol": "on_timer"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/TwoPhaseCommit/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/TwoPhaseCommit/Spec.lean",
+      "symbol": "onFrame"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/two-phase-commit/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "pseudocode": "C on start timer: request PREPARE to P, Q, and R\nparticipant on PREPARE from C: mark prepared; request its configured vote\nC on incoming VOTE: fill the sender's slot if allowed and empty\nC when all slots are full: latch COMMIT iff all YES; otherwise latch ABORT\nC reports locally and requests DECISION to P, Q, and R\nprepared participant accepts DECISION from C if allowed; latch and report",
+  "tests": [
+    {
+      "label": "Unanimous votes or one NO under duplicate delivery",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "two_phase_commit_commits_only_with_a_yes_from_every_participant"
+    },
+    {
+      "label": "Nonparticipant votes leave slots empty",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "two_phase_commit_ignores_votes_from_nonparticipants"
+    },
+    {
+      "label": "Dropping R's vote can leave the transaction undecided",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "two_phase_commit_stays_undecided_when_a_vote_is_lost"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "C",
+      "x": 125,
+      "y": 145
+    },
+    {
+      "id": "P",
+      "x": 480,
+      "y": 50
+    },
+    {
+      "id": "Q",
+      "x": 480,
+      "y": 145
+    },
+    {
+      "id": "R",
+      "x": 480,
+      "y": 240
+    }
+  ],
+  "edges": [
+    [
+      "C",
+      "P"
+    ],
+    [
+      "C",
+      "Q"
+    ],
+    [
+      "C",
+      "R"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "complete",
+      "title": "All votes and decisions delivered",
+      "steps": [
+        {
+          "event": "C’s start timer fires",
+          "caption": "C moves from fresh to started. Its wrapper requests three separate PREPARE unicasts, one to each participant.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "Ready",
+            "Q": "Ready",
+            "R": "Ready"
+          }
+        },
+        {
+          "event": "P receives PREPARE",
+          "caption": "P changes from ready to prepared and requests a YES unicast to C.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "YES sent",
+            "Q": "Ready",
+            "R": "Ready"
+          },
+          "active": [
+            "C",
+            "P"
+          ]
+        },
+        {
+          "event": "Q receives PREPARE",
+          "caption": "Q becomes prepared and requests its own YES unicast.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "YES sent",
+            "Q": "YES sent",
+            "R": "Ready"
+          },
+          "active": [
+            "C",
+            "Q"
+          ]
+        },
+        {
+          "event": "R receives PREPARE",
+          "caption": "R becomes prepared and requests a YES unicast. C still needs an actual delivery from each participant.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "YES sent",
+            "Q": "YES sent",
+            "R": "YES sent"
+          },
+          "active": [
+            "C",
+            "R"
+          ]
+        },
+        {
+          "event": "C accepts P’s YES",
+          "caption": "C fills P’s vote slot. Q’s and R’s slots remain empty.",
+          "states": {
+            "C": "P YES; waits Q/R",
+            "P": "Waiting",
+            "Q": "Waiting",
+            "R": "Waiting"
+          },
+          "active": [
+            "P",
+            "C"
+          ]
+        },
+        {
+          "event": "C accepts Q’s YES",
+          "caption": "C fills Q’s slot and continues waiting for R.",
+          "states": {
+            "C": "P/Q YES; waits R",
+            "P": "Waiting",
+            "Q": "Waiting",
+            "R": "Waiting"
+          },
+          "active": [
+            "Q",
+            "C"
+          ]
+        },
+        {
+          "event": "C accepts R’s YES and decides COMMIT",
+          "caption": "C fills the final slot, records and reports COMMIT locally, and requests three DECISION unicasts. The participant outcomes are still unset.",
+          "states": {
+            "C": "COMMIT",
+            "P": "Waiting",
+            "Q": "Waiting",
+            "R": "Waiting"
+          },
+          "active": [
+            "R",
+            "C"
+          ]
+        },
+        {
+          "event": "P receives DECISION(COMMIT)",
+          "caption": "P previously prepared and voted YES, so it records COMMIT and reports the outcome. Q and R are still waiting.",
+          "states": {
+            "C": "COMMIT",
+            "P": "COMMIT",
+            "Q": "Waiting",
+            "R": "Waiting"
+          },
+          "active": [
+            "C",
+            "P"
+          ]
+        },
+        {
+          "event": "Q receives DECISION(COMMIT)",
+          "caption": "Q records and reports the coordinator’s outcome.",
+          "states": {
+            "C": "COMMIT",
+            "P": "COMMIT",
+            "Q": "COMMIT",
+            "R": "Waiting"
+          },
+          "active": [
+            "C",
+            "Q"
+          ]
+        },
+        {
+          "event": "R receives DECISION(COMMIT)",
+          "caption": "R records and reports COMMIT. All four have now decided.",
+          "states": {
+            "C": "COMMIT",
+            "P": "COMMIT",
+            "Q": "COMMIT",
+            "R": "COMMIT"
+          },
+          "active": [
+            "C",
+            "R"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lost-vote",
+      "title": "R’s vote lost",
+      "steps": [
+        {
+          "event": "C’s start timer fires",
+          "caption": "C moves from fresh to started. Its wrapper requests three separate PREPARE unicasts, one to each participant.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "Ready",
+            "Q": "Ready",
+            "R": "Ready"
+          }
+        },
+        {
+          "event": "P receives PREPARE",
+          "caption": "P changes from ready to prepared and requests a YES unicast to C.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "YES sent",
+            "Q": "Ready",
+            "R": "Ready"
+          },
+          "active": [
+            "C",
+            "P"
+          ]
+        },
+        {
+          "event": "Q receives PREPARE",
+          "caption": "Q becomes prepared and requests its own YES unicast.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "YES sent",
+            "Q": "YES sent",
+            "R": "Ready"
+          },
+          "active": [
+            "C",
+            "Q"
+          ]
+        },
+        {
+          "event": "R receives PREPARE",
+          "caption": "R becomes prepared and requests a YES unicast. C still needs an actual delivery from each participant.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "YES sent",
+            "Q": "YES sent",
+            "R": "YES sent"
+          },
+          "active": [
+            "C",
+            "R"
+          ]
+        },
+        {
+          "event": "C accepts P’s YES",
+          "caption": "C fills P’s vote slot. Q’s and R’s slots remain empty.",
+          "states": {
+            "C": "P YES; waits Q/R",
+            "P": "Waiting",
+            "Q": "Waiting",
+            "R": "Waiting"
+          },
+          "active": [
+            "P",
+            "C"
+          ]
+        },
+        {
+          "event": "C accepts Q’s YES",
+          "caption": "C fills Q’s slot and continues waiting for R.",
+          "states": {
+            "C": "P/Q YES; waits R",
+            "P": "Waiting",
+            "Q": "Waiting",
+            "R": "Waiting"
+          },
+          "active": [
+            "Q",
+            "C"
+          ]
+        },
+        {
+          "event": "R’s YES is lost",
+          "caption": "R requested a unicast, but no receipt reaches C. R’s slot and all four decisions remain unset. The example has no timeout or retransmission for this wait.",
+          "states": {
+            "C": "P/Q YES; waits R",
+            "P": "Waiting",
+            "Q": "Waiting",
+            "R": "Waiting"
+          },
+          "active": [
+            "R",
+            "C"
+          ],
+          "kind": "drop"
+        }
+      ]
+    },
+    {
+      "id": "lost-decision",
+      "title": "R’s decision lost",
+      "steps": [
+        {
+          "event": "C’s start timer fires",
+          "caption": "C moves from fresh to started. Its wrapper requests three separate PREPARE unicasts, one to each participant.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "Ready",
+            "Q": "Ready",
+            "R": "Ready"
+          }
+        },
+        {
+          "event": "P receives PREPARE",
+          "caption": "P changes from ready to prepared and requests a YES unicast to C.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "YES sent",
+            "Q": "Ready",
+            "R": "Ready"
+          },
+          "active": [
+            "C",
+            "P"
+          ]
+        },
+        {
+          "event": "Q receives PREPARE",
+          "caption": "Q becomes prepared and requests its own YES unicast.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "YES sent",
+            "Q": "YES sent",
+            "R": "Ready"
+          },
+          "active": [
+            "C",
+            "Q"
+          ]
+        },
+        {
+          "event": "R receives PREPARE",
+          "caption": "R becomes prepared and requests a YES unicast. C still needs an actual delivery from each participant.",
+          "states": {
+            "C": "Awaiting P/Q/R",
+            "P": "YES sent",
+            "Q": "YES sent",
+            "R": "YES sent"
+          },
+          "active": [
+            "C",
+            "R"
+          ]
+        },
+        {
+          "event": "C accepts P’s YES",
+          "caption": "C fills P’s vote slot. Q’s and R’s slots remain empty.",
+          "states": {
+            "C": "P YES; waits Q/R",
+            "P": "Waiting",
+            "Q": "Waiting",
+            "R": "Waiting"
+          },
+          "active": [
+            "P",
+            "C"
+          ]
+        },
+        {
+          "event": "C accepts Q’s YES",
+          "caption": "C fills Q’s slot and continues waiting for R.",
+          "states": {
+            "C": "P/Q YES; waits R",
+            "P": "Waiting",
+            "Q": "Waiting",
+            "R": "Waiting"
+          },
+          "active": [
+            "Q",
+            "C"
+          ]
+        },
+        {
+          "event": "C accepts R’s YES and decides COMMIT",
+          "caption": "C fills the final slot, records and reports COMMIT locally, and requests three DECISION unicasts. The participant outcomes are still unset.",
+          "states": {
+            "C": "COMMIT",
+            "P": "Waiting",
+            "Q": "Waiting",
+            "R": "Waiting"
+          },
+          "active": [
+            "R",
+            "C"
+          ]
+        },
+        {
+          "event": "P receives DECISION(COMMIT)",
+          "caption": "P previously prepared and voted YES, so it records COMMIT and reports the outcome. Q and R are still waiting.",
+          "states": {
+            "C": "COMMIT",
+            "P": "COMMIT",
+            "Q": "Waiting",
+            "R": "Waiting"
+          },
+          "active": [
+            "C",
+            "P"
+          ]
+        },
+        {
+          "event": "Q receives DECISION(COMMIT)",
+          "caption": "Q records and reports the coordinator’s outcome.",
+          "states": {
+            "C": "COMMIT",
+            "P": "COMMIT",
+            "Q": "COMMIT",
+            "R": "Waiting"
+          },
+          "active": [
+            "C",
+            "Q"
+          ]
+        },
+        {
+          "event": "R’s DECISION is lost",
+          "caption": "C, P, and Q have recorded COMMIT. R remains prepared and undecided because it never receives the outcome.",
+          "states": {
+            "C": "COMMIT",
+            "P": "COMMIT",
+            "Q": "COMMIT",
+            "R": "Waiting"
+          },
+          "active": [
+            "C",
+            "R"
+          ],
+          "kind": "drop"
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "commit-authorization",
+      "title": "Commit requires all YES votes",
+      "theorem": "TwoPhaseCommit.rust_commit_requires_all_yes",
+      "statement": "If any node records COMMIT in the modeled execution, C has recorded YES from each configured participant, and each of those participants was willing.",
+      "scope": "Network",
+      "property": "Safety",
+      "quantifies": "Every reachable extracted-Rust history, node with a commit, and configured participant.",
+      "assumptions": [
+        "One fresh run with coordinator C, participants P/Q/R, fixed willingness, and retained node state.",
+        "Every modeled receipt matches the sender, recipient, and bytes of a request previously emitted in this same run."
+      ],
+      "unit": "A latched decision and the coordinator's three vote slots.",
+      "boundary": "The example keeps volatile state and has no transaction ID. Reboot, cross-run replay, or forged identities require separate guarantees.",
+      "witness": "With one NO, even a completed vote ledger leads to ABORT.",
+      "source": {
+        "path": "protocols/two-phase-commit/src/transition.rs",
+        "symbol": "finish"
+      }
+    },
+    {
+      "id": "agreement",
+      "title": "Decided nodes agree",
+      "theorem": "TwoPhaseCommit.rust_agreement",
+      "statement": "Any two nodes that have recorded an outcome in one reachable execution have the same outcome.",
+      "scope": "Network",
+      "property": "Safety",
+      "quantifies": "Every reachable extracted-Rust history and every pair of decided nodes.",
+      "assumptions": [
+        "One fresh run with coordinator C, participants P/Q/R, fixed willingness, and retained node state.",
+        "Every modeled receipt matches the sender, recipient, and bytes of a request previously emitted in this same run."
+      ],
+      "unit": "The stored Boolean decision at each node.",
+      "boundary": "Some participants may remain undecided. A lost decision can leave only C or a subset of participants with an outcome.",
+      "witness": "The lost-decision scenario shows C, P, and Q recording COMMIT while R remains undecided.",
+      "source": {
+        "path": "proofs/TwoPhaseCommit/Network.lean",
+        "symbol": "outgoing"
+      }
+    },
+    {
+      "id": "local-frame",
+      "title": "Local frame and vote guards",
+      "theorem": "TwoPhaseCommit.rust_frame_correct",
+      "statement": "For every incoming byte slice, the extracted frame handler returns the specified state and plan. A malformed frame is idle. At C only the first vote from each configured participant fills its slot. A participant accepts an outcome only from C after preparing, and accepts COMMIT only if willing.",
+      "scope": "Local",
+      "property": "Refinement",
+      "quantifies": "Every Rust state, receiver ID, willingness, supplied sender ID, and byte slice.",
+      "assumptions": [
+        "The wrapper supplies the sender ID, event, and initial state to the handler."
+      ],
+      "unit": "The returned state and plan, including whether to send, report, or stay idle.",
+      "boundary": "This local theorem compares the supplied sender ID. Authenticity is a separate network hypothesis.",
+      "witness": "A second vote from P with the opposite value leaves P's first vote unchanged.",
+      "source": {
+        "path": "protocols/two-phase-commit/src/transition.rs",
+        "symbol": "on_frame"
+      }
+    },
+    {
+      "id": "vote-slots",
+      "title": "Only the sender's own vote slot can change",
+      "theorem": "TwoPhaseCommit.record_vote_slots",
+      "statement": "The model stores one vote for a configured sender if the coordinator has started, no decision is latched, and that slot is empty. All other slots keep their previous contents.",
+      "scope": "Local",
+      "property": "Safety",
+      "quantifies": "Every model state, sender, Boolean vote, and slot owner.",
+      "assumptions": [
+        "This is a model statement. The extracted handler's refinement connects it to the corresponding Rust plan and state."
+      ],
+      "unit": "One slot in C's vote ledger.",
+      "boundary": "The guard uses the sender supplied by the runtime.",
+      "witness": "A vote from a fourth sender fills no slot.",
+      "source": {
+        "path": "protocols/two-phase-commit/src/transition.rs",
+        "symbol": "record_vote"
+      }
+    },
+    {
+      "id": "conditional-progress",
+      "title": "A serviced transaction finishes",
+      "theorem": "TwoPhaseCommit.rust_serviced_transaction_finishes",
+      "statement": "C and every configured participant record one common decision when all configured votes are delivered to the started coordinator and C's resulting decision is delivered to every prepared participant.",
+      "scope": "Network",
+      "property": "Conditional progress",
+      "quantifies": "Every reachable extracted-Rust history meeting VoteArrived and DecisionArrived.",
+      "assumptions": [
+        "One fresh run with coordinator C, participants P/Q/R, fixed willingness, and retained node state.",
+        "Every modeled receipt matches the sender, recipient, and bytes of a request previously emitted in this same run.",
+        "VoteArrived requires delivery at started C and a suffix reaching the final state.",
+        "DecisionArrived requires delivery of the actual outcome at each prepared participant and a suffix reaching the final state."
+      ],
+      "unit": "A decision stored at C and each of P/Q/R.",
+      "boundary": "The theorem requires service of the votes and decision. Eventual radio service and deadlines are outside its scope.",
+      "witness": "Under complete service, the all-YES trace ends with four recorded COMMIT decisions.",
+      "source": {
+        "path": "proofs/TwoPhaseCommit/Network.lean",
+        "symbol": "VoteArrived"
+      }
+    },
+    {
+      "id": "lost-vote",
+      "title": "A lost vote can block",
+      "theorem": "TwoPhaseCommit.lost_vote_can_block",
+      "statement": "There is an all-willing reachable model execution where R requests YES, C records P's and Q's YES, R's slot is empty, and C has no outcome.",
+      "scope": "Network",
+      "property": "Counterexample",
+      "quantifies": "One concrete fresh, authentic execution under all-YES willingness.",
+      "assumptions": [
+        "R's genuine vote is sent in the model but is never delivered in the witness."
+      ],
+      "unit": "C's recorded vote slots and decision.",
+      "boundary": "This witness shows conditional progress needs service. The implementation has no recovery policy for this instance.",
+      "witness": "Choose the lost-vote scenario and advance through R's dropped YES.",
+      "source": {
+        "path": "proofs/TwoPhaseCommit/Network.lean",
+        "symbol": "deliver"
+      }
+    }
+  ],
+  "example": "protocols/two-phase-commit",
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "implementation": {
+    "model": "The model follows one fresh transaction with C, P, Q and R. A received packet must correspond to an earlier send in that transaction. Coordinator decisions and each participant's knowledge are tracked separately.",
+    "rust": "The extracted Rust transition turns byte frames and timer events into the next state and a plan. The event wrapper converts plans into individual unicasts and local report callbacks.",
+    "hardware": "The adapter can drop a timer or delivery. State is volatile, packets carry no transaction ID, and the example provides no retransmission, timeout or durable recovery."
+  }
+}

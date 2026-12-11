@@ -1,0 +1,22 @@
+{
+  "revision": "f71ae58c7d07d6b18ad2ed69c342d631af4251ba",
+  "lean": {
+    "run": 48718164187,
+    "result": "success",
+    "jobs": {
+      "hello": 149757768293,
+      "flooding": 149757768655,
+      "echo": 149757768288,
+      "aodv": 149757768305,
+      "leader-election": 149757768484,
+      "consensus": 149757768294,
+      "two-phase-commit": 149757768336
+    }
+  },
+  "host": {
+    "run": 48718164300,
+    "job": 149757731198,
+    "result": "success",
+    "command": "cargo test --locked --workspace"
+  }
+}

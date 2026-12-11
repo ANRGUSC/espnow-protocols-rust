@@ -1,0 +1,252 @@
+{
+  "slug": "hello",
+  "title": "Hello",
+  "proof": "Hello",
+  "question": "When does A send a greeting, and what can a receiver infer?",
+  "rule": "A requests its first greeting timer at 1000 ms; each authorized timer requests a broadcast and a new timer 2000 ms later.",
+  "example": "protocols/hello",
+  "default": "broadcast-schedule",
+  "pseudocode": "on start at A: request timer(SEND, 1000 ms)\non SEND timer at A: broadcast packet(); request timer(SEND, 2000 ms)\non valid frame: interpret bytes before first NUL; report if UTF-8",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/hello/src/transition.rs",
+      "symbol": "repeat_delay"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/Hello/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/Hello/Spec.lean"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/hello/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "nodes": [
+    {
+      "id": "A",
+      "x": 170,
+      "y": 140
+    },
+    {
+      "id": "B",
+      "x": 470,
+      "y": 140
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ]
+  ],
+  "tests": [
+    {
+      "label": "Simulator: one-shot timers and 1 ms receipt delay",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "hello_repeats_on_one_shot_timers"
+    },
+    {
+      "label": "Rust wrapper: frame gate and visible text",
+      "path": "protocols/hello/tests/frames.rs",
+      "symbol": "hello_checks_frame_shape_and_validates_only_the_visible_text"
+    },
+    {
+      "label": "Rust wrapper: only A on the SEND timer broadcasts",
+      "path": "protocols/hello/tests/frames.rs",
+      "symbol": "only_a_broadcasts_on_the_send_timer"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "serviced",
+      "title": "Follow-up timer serviced",
+      "steps": [
+        {
+          "event": "Start at 0 ms",
+          "caption": "A requests a 1000 ms one-shot timer. B schedules nothing.",
+          "states": {
+            "A": "timer due 1000",
+            "B": "listening"
+          }
+        },
+        {
+          "event": "A timer fires at 1000 ms",
+          "caption": "A requests broadcast #1 and a new timer with a 2000 ms interval.",
+          "states": {
+            "A": "timer due 3000",
+            "B": "listening"
+          }
+        },
+        {
+          "event": "A → B · receipt at 1001 ms",
+          "caption": "This schedule models a 1 ms link delay. B reports the delivered greeting at 1001 ms.",
+          "states": {
+            "A": "timer due 3000",
+            "B": "reported hi"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "A timer fires at 3000 ms",
+          "caption": "A requests broadcast #2 and schedules its next one-shot timer for 5000 ms.",
+          "states": {
+            "A": "timer due 5000",
+            "B": "reported hi"
+          }
+        },
+        {
+          "event": "A → B · receipt at 3001 ms",
+          "caption": "B reports the delivered greeting at 3001 ms, one millisecond after A’s request.",
+          "states": {
+            "A": "timer due 5000",
+            "B": "reported hi again"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "missed",
+      "title": "Follow-up timer missed",
+      "steps": [
+        {
+          "event": "Start at 0 ms",
+          "caption": "A requests a 1000 ms one-shot timer. B schedules nothing.",
+          "states": {
+            "A": "timer due 1000",
+            "B": "listening"
+          }
+        },
+        {
+          "event": "A timer fires at 1000 ms",
+          "caption": "A requests broadcast #1 and a new timer with a 2000 ms interval.",
+          "states": {
+            "A": "timer due 3000",
+            "B": "listening"
+          }
+        },
+        {
+          "event": "A → B · receipt at 1001 ms",
+          "caption": "An illustrative 1 ms link delay yields B’s report of hi after A's send.",
+          "states": {
+            "A": "timer due 3000",
+            "B": "reported hi"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "A timer missed at 3000 ms",
+          "caption": "A’s follow-up timer is lost. The protocol sees no timer event, so it requests neither the second broadcast nor the next timer.",
+          "states": {
+            "A": "no next timer",
+            "B": "one report"
+          },
+          "kind": "drop"
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "broadcast-schedule",
+      "title": "Exact modeled broadcast schedule",
+      "theorem": "Hello.rust_schedule_exact",
+      "statement": "In chronological order, modeled broadcast requests follow the planned schedule at 1000, 3000, 5000 ms and so on. Any remaining due time is the next time on that schedule.",
+      "property": "Safety",
+      "scope": "Network",
+      "quantifies": "Every reachable Rust-linked world for any configured link relation.",
+      "assumptions": [
+        "The model starts fresh and services a timer only at its exact outstanding deadline. Loss can omit service."
+      ],
+      "unit": "Timestamp of a modeled broadcast request, plus any outstanding timer deadline.",
+      "boundary": "Requested intervals and modeled service are separate from hardware callback and receive times.",
+      "witness": "B’s illustrative 1001 ms receipt follows A’s 1000 ms request.",
+      "source": {
+        "path": "proofs/Hello/Network.lean",
+        "symbol": "planned"
+      }
+    },
+    {
+      "id": "receive-gate",
+      "title": "Exact greeting frame and local gate",
+      "theorem": "Hello.rust_payload_correct",
+      "statement": "The payload gate accepts exactly 17-byte frames with tag 1 and returns their 16-byte suffix. The separate exact-wire theorem fixes the emitted suffix to hi followed by zero padding.",
+      "property": "Safety",
+      "scope": "Local",
+      "quantifies": "Every Rust byte slice.",
+      "assumptions": [
+        "The wrapper finds the first NUL and checks the visible bytes as UTF-8. Extracted results cover the payload gate and terminator predicate."
+      ],
+      "unit": "Returned frame body and emitted greeting bytes.",
+      "boundary": "A syntactically valid frame can still have a different sender or visible text.",
+      "witness": "Invalid UTF-8 after the first NUL is outside the wrapper’s visible prefix."
+    },
+    {
+      "id": "timer-gate",
+      "title": "Timer authorization",
+      "theorem": "Hello.rust_repeat_delay_correct",
+      "statement": "The extracted repeat gate authorizes a 2000 ms follow-up only for A on timer token 0; the start gate separately restricts the 1000 ms initial timer to A.",
+      "property": "Safety",
+      "scope": "Local",
+      "quantifies": "Every byte for node ID and timer token.",
+      "assumptions": [
+        "The protocol uses timer token 0 for greetings."
+      ],
+      "unit": "Optional requested delay; the wrapper maps successful repeat authorization to broadcast and timer actions.",
+      "boundary": "The dispatcher must actually deliver the authorized timer event.",
+      "witness": "B running token 0 gets no authorization."
+    },
+    {
+      "id": "receipt-provenance",
+      "title": "Authentic receipt provenance",
+      "theorem": "Hello.rust_receipt_provenance",
+      "statement": "Every modeled successful receipt reports hi from A over a configured link and names a matching broadcast at or before the receipt time.",
+      "property": "Provenance",
+      "scope": "Network",
+      "quantifies": "Every reported reception in a reachable Rust-linked world.",
+      "assumptions": [
+        "Delivery uses a configured link and a matching prior send. The model permits repeated deliveries."
+      ],
+      "unit": "Receipt report, sender, recipient, bytes and logical time.",
+      "boundary": "The frame gate itself provides no authentication.",
+      "witness": "A duplicated packet may report twice. A forged valid frame can pass the local gate while violating provenance."
+    },
+    {
+      "id": "missed-timer",
+      "title": "One missed timer can stop the schedule",
+      "theorem": "Hello.timer_loss_can_stop_broadcasts",
+      "statement": "A reachable model history can lose its outstanding timer and have no next broadcast scheduled.",
+      "property": "Counterexample",
+      "scope": "Network",
+      "quantifies": "A witness reachable world for any link relation.",
+      "assumptions": [
+        "The one-shot timer can be lost and no independent retry mechanism is modeled."
+      ],
+      "unit": "Absence of a due timer and loss of future broadcast requests.",
+      "boundary": "The example supplies no recovery guarantee.",
+      "witness": "Dropping the 3000 ms event prevents both its greeting and the next timer request."
+    }
+  ],
+  "implementation": {
+    "model": "The reachable history starts with A's pending timer, interprets extracted timer and frame decisions, and permits authentic delivery of an earlier broadcast over a configured link.",
+    "rust": "The extracted helpers check the timer gate, packet bytes, payload and terminator. The event wrapper requests broadcasts and one-shot timers, finds the first NUL and reports the visible prefix after UTF-8 validation.",
+    "hardware": "The ESP-NOW adapter services timer and receive callbacks. Their actual arrival times depend on scheduling and the link, and the dispatcher can drop events."
+  }
+}

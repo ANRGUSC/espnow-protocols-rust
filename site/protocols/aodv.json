@@ -1,0 +1,314 @@
+{
+  "slug": "aodv",
+  "title": "AODV-style route discovery",
+  "proof": "Aodv",
+  "question": "Why can the modeled next-hop chain never form a cycle?",
+  "rule": "Flood a route request, learn a reverse path, and return a reply that installs better-ranked destination entries.",
+  "example": "protocols/aodv",
+  "default": "loop-freedom",
+  "pseudocode": "on RREQ: validate and deduplicate full key; learn reverse path\n    reply if destination or a suitable cached route, otherwise relay\non RREP: learn forward path; return via reverse next hop\nwhen installing: prefer newer sequence, then fewer hops",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/aodv/src/transition.rs",
+      "symbol": "permits_route"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/Aodv/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/Aodv/Spec.lean"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/aodv/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "nodes": [
+    {
+      "id": "A",
+      "x": 110,
+      "y": 141
+    },
+    {
+      "id": "B",
+      "x": 320,
+      "y": 141
+    },
+    {
+      "id": "D",
+      "x": 530,
+      "y": 141
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ],
+    [
+      "B",
+      "D"
+    ]
+  ],
+  "tests": [
+    {
+      "label": "Simulator: installed forward routes along a five-node line",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "aodv_discovers_a_route_along_the_line"
+    },
+    {
+      "label": "Host route ranking: freshness and hop count",
+      "path": "protocols/aodv/tests/routes.rs",
+      "symbol": "aodv_prefers_fresh_routes_then_the_shorter_hop_count"
+    },
+    {
+      "label": "Host cache: full key and eviction",
+      "path": "protocols/aodv/tests/routes.rs",
+      "symbol": "aodv_cache_suppresses_the_full_key_until_eviction"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "delivered",
+      "title": "Route reply delivered to A",
+      "steps": [
+        {
+          "event": "A requests a route to D",
+          "caption": "A requests a broadcast of RREQ carrying its origin rank (sequence 1, hops 0).",
+          "states": {
+            "A": "seek D · RREQ",
+            "B": "no routes yet",
+            "D": "destination"
+          }
+        },
+        {
+          "event": "A → B · RREQ",
+          "caption": "B installs reverse route to A via A with rank (1,1) and requests a relayed RREQ.",
+          "states": {
+            "A": "waiting for D",
+            "B": "to A via A · (1,1)",
+            "D": "destination"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B → D · relayed RREQ",
+          "caption": "D installs its reverse route to A via B at rank (1, 2) and requests a reply with destination rank (2, 0).",
+          "states": {
+            "A": "waiting for D",
+            "B": "reverse via A",
+            "D": "to A via B · (1,2)"
+          },
+          "active": [
+            "B",
+            "D"
+          ]
+        },
+        {
+          "event": "D → B · RREP",
+          "caption": "B installs a route to D via D at rank (2, 1) and requests a unicast reply to A along its reverse path.",
+          "states": {
+            "A": "waiting for D",
+            "B": "to D via D · (2,1)",
+            "D": "destination · (2,0)"
+          },
+          "active": [
+            "D",
+            "B"
+          ]
+        },
+        {
+          "event": "B → A · relayed RREP",
+          "caption": "A installs a route to D via B at (2,2), then reports it. At sequence 2, hop counts strictly decrease from A to B to D.",
+          "states": {
+            "A": "to D via B · (2,2)",
+            "B": "to D via D · (2,1)",
+            "D": "destination · (2,0)"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loss",
+      "title": "Route reply to A lost",
+      "steps": [
+        {
+          "event": "A requests a route to D",
+          "caption": "A requests a broadcast of RREQ carrying its origin rank (sequence 1, hops 0).",
+          "states": {
+            "A": "seek D · RREQ",
+            "B": "no routes yet",
+            "D": "destination"
+          }
+        },
+        {
+          "event": "A → B · RREQ",
+          "caption": "B installs reverse route to A via A with rank (1,1) and requests a relayed RREQ.",
+          "states": {
+            "A": "waiting for D",
+            "B": "to A via A · (1,1)",
+            "D": "destination"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B → D · relayed RREQ",
+          "caption": "D installs its reverse route to A via B at rank (1, 2) and requests a reply with destination rank (2, 0).",
+          "states": {
+            "A": "waiting for D",
+            "B": "reverse via A",
+            "D": "to A via B · (1,2)"
+          },
+          "active": [
+            "B",
+            "D"
+          ]
+        },
+        {
+          "event": "D → B · RREP",
+          "caption": "B installs a route to D via D at rank (2, 1) and requests a unicast reply to A along its reverse path.",
+          "states": {
+            "A": "waiting for D",
+            "B": "to D via D · (2,1)",
+            "D": "destination · (2,0)"
+          },
+          "active": [
+            "D",
+            "B"
+          ]
+        },
+        {
+          "event": "B → A · RREP lost",
+          "caption": "A never installs a route to D in this finite trace. B’s local table can still contain one.",
+          "states": {
+            "A": "no route to D",
+            "B": "to D via D · (2,1)",
+            "D": "destination · (2,0)"
+          },
+          "active": [
+            "B",
+            "A"
+          ],
+          "kind": "drop"
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "loop-freedom",
+      "title": "Loop freedom for a destination",
+      "theorem": "Aodv.rust_reachable_loop_free",
+      "statement": "In every reachable modeled table, a nonempty next-hop path for a fixed destination cannot start and end at the same node.",
+      "property": "Safety",
+      "scope": "Network",
+      "quantifies": "Every Rust-linked reachable world, destination and starting node.",
+      "assumptions": [
+        "The finite modeled history starts from the initial world and learns only from authentic root, cached or relayed advertisements. Route entries are retained unless replaced by a better rank."
+      ],
+      "unit": "A nonempty modeled path for a single destination; better rank means higher sequence or fewer hops at the same sequence.",
+      "boundary": "Lean derives that a next hop is the destination or has a better rank. The modeled advertisements abstract packet processing, and the theorem does not cover route expiry, deletion, reboot or general RFC conformance.",
+      "witness": "A → B → D in the illustration has ranks (2,2), (2,1), (2,0).",
+      "source": {
+        "path": "proofs/Aodv/Network.lean",
+        "symbol": "Path"
+      }
+    },
+    {
+      "id": "wire-format",
+      "title": "RREQ and RREP wire contracts",
+      "theorem": "Aodv.rust_decode_request_correct",
+      "statement": "The extracted RREQ decoder agrees with the exact wire specification. The separately audited RREP contract checks its own tag and exact length; each also has an encoding and round-trip result.",
+      "property": "Encoding",
+      "scope": "Local",
+      "quantifies": "Every byte slice supplied to the decoders.",
+      "assumptions": [
+        "RREQ has eight bytes; RREP six. Node IDs are uppercase letters; multi-byte fields use little-endian order."
+      ],
+      "unit": "Decoded request or reply fields and exact encoded packet layout.",
+      "boundary": "Decoding does not establish that a sender previously advertised the route.",
+      "witness": "A short packet or non-letter node ID is rejected."
+    },
+    {
+      "id": "cache",
+      "title": "Suppress a retained request key",
+      "theorem": "Aodv.cache_suppresses_duplicate",
+      "statement": "A request already present in the cache is suppressed and the cache stays unchanged. A novel key overwrites the next slot and advances the cursor modulo 32.",
+      "property": "Safety",
+      "scope": "Local",
+      "quantifies": "Every modeled cache and request identity.",
+      "assumptions": [
+        "Identity includes origin, destination, sequence and request ID. Eviction can make a key eligible again."
+      ],
+      "unit": "Cache slots, cyclic insertion index and accepted flag.",
+      "boundary": "The production Rust wrapper owns the array and calls extracted identity and cursor helpers.",
+      "witness": "An identical key is suppressed until its slot is overwritten."
+    },
+    {
+      "id": "route-rank",
+      "title": "Prefer newer or shorter routes",
+      "theorem": "Aodv.rust_permits_route_correct",
+      "statement": "The extracted installation guard accepts an eligible destination route when no entry exists, or when the offered rank improves on the old one.",
+      "property": "Safety",
+      "scope": "Local",
+      "quantifies": "All representable route ranks, node and destination bytes and optional old entry.",
+      "assumptions": [
+        "The installation guard rejects self-routes. Separate request and reply hop guards enforce the hop ceiling before installation."
+      ],
+      "unit": "Route insertion decision and the sequence/hop order.",
+      "boundary": "The wrapper supplies current table values and next hop, and performs the update.",
+      "witness": "A shorter route with stale sequence loses; a shorter route at equal sequence wins."
+    },
+    {
+      "id": "line-discovery",
+      "title": "Concrete delivered route",
+      "theorem": "Aodv.line_delivers_a_two_hop_route",
+      "statement": "There is a reachable model where A has a two-hop route to D via B and B has the one-hop route to D.",
+      "property": "Constructive example",
+      "scope": "Network",
+      "quantifies": "One concrete reachable advertised-rank history.",
+      "assumptions": [
+        "The selected route advertisement is relayed and delivered. The theorem uses an abstract advertisement model."
+      ],
+      "unit": "Two installed entries and a finite path to D.",
+      "boundary": "The illustration walks production-style RREQ/RREP stages; the exact Lean witness uses its own abstract advertisement sequence and ranks.",
+      "witness": "In the Lean witness the two entries have sequence 1; in the illustrated production-style exchange D responds with sequence 2."
+    },
+    {
+      "id": "lost-route",
+      "title": "Loss can leave a route absent",
+      "theorem": "Aodv.loss_can_leave_route_absent",
+      "statement": "A reachable world can contain a sent destination advertisement while the origin still has no route to that destination.",
+      "property": "Counterexample",
+      "scope": "Network",
+      "quantifies": "One concrete finite modeled history.",
+      "assumptions": [
+        "A requested advertisement may never be delivered."
+      ],
+      "unit": "Sent record and absent route entry.",
+      "boundary": "The result makes no guarantee that a later discovery will recover.",
+      "witness": "Drop B’s last reply to A in the illustration."
+    }
+  ],
+  "implementation": {
+    "model": "The loop theorem follows reachable destination tables abstracted to retained ranks and authentic root, cached or relayed advertisements. The line-discovery witness uses the same advertisement abstraction.",
+    "rust": "The extracted helpers implement wire formats, request matching, cache cursor and rank or hop guards. The wrapper owns the cache and table, handles RREQ and RREP messages, and emits sends and reports.",
+    "hardware": "The adapter delivers local events and submits send requests. Route expiry, deletion, restart recovery and RFC conformance would require separate obligations."
+  }
+}

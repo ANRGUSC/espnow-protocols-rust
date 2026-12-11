@@ -1,0 +1,320 @@
+{
+  "slug": "flooding",
+  "title": "Versioned flooding",
+  "proof": "Flooding",
+  "question": "How many times can a configuration version be forwarded?",
+  "rule": "Accept a valid newer snapshot, retain its version and value, and request one rebroadcast of the accepted frame.",
+  "example": "protocols/flooding",
+  "default": "broadcast-bound",
+  "pseudocode": "on frame(bytes):\n    snapshot = decode(bytes)\n    if snapshot is valid and (no watermark or snapshot.version > watermark):\n        install snapshot\n        request broadcast(bytes)",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/flooding/src/wire.rs",
+      "symbol": "handle_frame"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/Flooding/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/Flooding/Spec.lean"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/flooding/src/lib.rs",
+      "symbol": "receive"
+    }
+  ],
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "nodes": [
+    {
+      "id": "A",
+      "x": 110,
+      "y": 141
+    },
+    {
+      "id": "B",
+      "x": 320,
+      "y": 141
+    },
+    {
+      "id": "C",
+      "x": 530,
+      "y": 141
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ],
+    [
+      "B",
+      "C"
+    ]
+  ],
+  "history": {
+    "url": "https://github.com/ANRGUSC/PyWiSim/blob/c17352cca77f9ddcfa341d3c1eacfeb6342bcd3c/examples/flooding.py",
+    "text": "In the PyWiSim example, B accepts A’s first publication, records A as seen, and suppresses A’s second publication. Rust accepts both if A publishes v7 followed by v8. The Python source still sends both initial publications."
+  },
+  "historicalEvidence": {
+    "revision": "5353d8e17924b5a383643d4b5a3d6e49f5616fde",
+    "url": "https://github.com/ANRGUSC/espnow-protocols-rust/blob/5353d8e17924b5a383643d4b5a3d6e49f5616fde/protocols/flooding/src/lib.rs",
+    "text": "The earlier review described a disposable wrapper mutation that doubled emissions. It reported six emissions in a three-node host test while extracted Lean inputs remained identical. This historical experiment has no matching run recorded here."
+  },
+  "tests": [
+    {
+      "label": "Three-node simulator: one request from each node per version",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "flood_reaches_the_line_once_per_node_per_version"
+    },
+    {
+      "label": "Simulator: lost delivery counts as a logical request",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "flood_ignores_reordering_and_counts_failed_radio_delivery_as_one_request"
+    },
+    {
+      "label": "Simulator: invalid wire and conflicting equal versions",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "flood_rejects_invalid_wire_and_preserves_first_value_for_a_version"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "duplicate",
+      "title": "Version 7 reaches all three nodes",
+      "steps": [
+        {
+          "event": "A publishes v7 · request #1",
+          "caption": "A installs its own publication and requests one broadcast.",
+          "states": {
+            "A": "v7",
+            "B": "empty",
+            "C": "empty"
+          },
+          "count": 1
+        },
+        {
+          "event": "A → B · delivery of #1",
+          "caption": "B accepts v7 and requests broadcast #2. It has two neighbors, so deliveries can occur separately.",
+          "states": {
+            "A": "v7",
+            "B": "v7",
+            "C": "empty"
+          },
+          "active": [
+            "A",
+            "B"
+          ],
+          "count": 2
+        },
+        {
+          "event": "B → A · delivery of #2",
+          "caption": "A already holds v7. It suppresses the duplicate without a new request.",
+          "states": {
+            "A": "v7",
+            "B": "v7",
+            "C": "empty"
+          },
+          "active": [
+            "B",
+            "A"
+          ],
+          "count": 2
+        },
+        {
+          "event": "B → C · delivery of the same #2",
+          "caption": "C accepts v7 and requests broadcast #3. The two deliveries of #2 share one request ID.",
+          "states": {
+            "A": "v7",
+            "B": "v7",
+            "C": "v7"
+          },
+          "active": [
+            "B",
+            "C"
+          ],
+          "count": 3
+        },
+        {
+          "event": "C → B · delivery of #3",
+          "caption": "B already holds v7 and suppresses the duplicate.",
+          "states": {
+            "A": "v7",
+            "B": "v7",
+            "C": "v7"
+          },
+          "active": [
+            "C",
+            "B"
+          ],
+          "count": 3
+        }
+      ]
+    },
+    {
+      "id": "lost",
+      "title": "Version 7 delivery to C lost",
+      "steps": [
+        {
+          "event": "A publishes v7 · request #1",
+          "caption": "A installs its own publication and requests one broadcast.",
+          "states": {
+            "A": "v7",
+            "B": "empty",
+            "C": "empty"
+          },
+          "count": 1
+        },
+        {
+          "event": "A → B · delivery of #1",
+          "caption": "B accepts v7 and requests broadcast #2. It has two neighbors, so deliveries can occur separately.",
+          "states": {
+            "A": "v7",
+            "B": "v7",
+            "C": "empty"
+          },
+          "active": [
+            "A",
+            "B"
+          ],
+          "count": 2
+        },
+        {
+          "event": "B → A · delivery of #2",
+          "caption": "A already holds v7. It suppresses the duplicate without a new request.",
+          "states": {
+            "A": "v7",
+            "B": "v7",
+            "C": "empty"
+          },
+          "active": [
+            "B",
+            "A"
+          ],
+          "count": 2
+        },
+        {
+          "event": "B → C · #2 lost",
+          "caption": "C receives nothing. Request #2 was still counted, and C can remain without a version.",
+          "states": {
+            "A": "v7",
+            "B": "v7",
+            "C": "empty"
+          },
+          "active": [
+            "B",
+            "C"
+          ],
+          "kind": "drop",
+          "count": 2
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "broadcast-bound",
+      "title": "Per-version broadcast bound",
+      "theorem": "Flooding.rust_broadcast_bound",
+      "statement": "Across a finite trace on N nodes, at most N logical broadcast requests are recorded for any chosen version.",
+      "property": "Resource bound",
+      "scope": "Network",
+      "quantifies": "A fixed population of N nodes, any chosen version, any initial state and any finite list of supplied frame events.",
+      "assumptions": [
+        "A node retains its version watermark. An accepted frame advances it; a rejected frame leaves it unchanged.",
+        "The list can omit, duplicate, or reorder deliveries."
+      ],
+      "unit": "One sender entry in the replay’s request list each time the extracted handler returns an acceptance for the chosen version.",
+      "boundary": "Rust copies the accepted value and emits a broadcast callback. The count concerns logical requests, before any radio attempts or retries. The trace depicts A’s local publication; the Lean replay models the same step by supplying the publication frame as an input at A.",
+      "witness": "The illustrated line reaches N = 3 with request totals 1, 2, 2, 3, 3. A and C receive separate deliveries of request #2.",
+      "source": {
+        "path": "proofs/Flooding/Trace.lean",
+        "symbol": "rustTrace"
+      }
+    },
+    {
+      "id": "receive-handler",
+      "title": "Byte-to-action correctness",
+      "theorem": "Flooding.rust_handle_frame_correct",
+      "statement": "The extracted handler yields the specified acceptance result for every byte slice and optional version watermark. A valid strictly newer snapshot returns that snapshot and the original frame for one rebroadcast; a rejected frame yields no action.",
+      "property": "Safety",
+      "scope": "Local",
+      "quantifies": "Every Rust byte slice and optional 32-bit current version.",
+      "assumptions": [
+        "A frame is 6–38 bytes with tag 2, uppercase origin, a little-endian version and up to 32 value bytes. Version zero is valid when there is no watermark."
+      ],
+      "unit": "The optional accepted snapshot and identical returned frame.",
+      "boundary": "The Rust wrapper performs state copy and callback emission. The origin field alone does not authenticate the publisher.",
+      "witness": "An equal-version frame with different bytes leaves the first installed value untouched."
+    },
+    {
+      "id": "wire-format",
+      "title": "Exact wire header and round trip",
+      "theorem": "Flooding.wire_header_exact",
+      "statement": "The extracted header contains tag 2, the origin byte and the four version bytes in little-endian order.",
+      "property": "Encoding",
+      "scope": "Local",
+      "quantifies": "Every origin byte and 32-bit version.",
+      "assumptions": [
+        "The header result is six bytes. Full-frame round-trip assumptions are stated separately in Flooding.Wire.decode_encode."
+      ],
+      "unit": "Six-byte header and byte order.",
+      "boundary": "A correct header does not imply authentic origin or payload.",
+      "witness": "A version of 258 puts the bytes 02 01 00 00 after the origin."
+    },
+    {
+      "id": "maximum-history",
+      "title": "Maximum-version history",
+      "theorem": "Flooding.rust_maximum_version_history",
+      "statement": "A node retains the first snapshot at the maximum version in its own initial state and decoded input history.",
+      "property": "Safety",
+      "scope": "Local history",
+      "quantifies": "Every node and successfully replayed finite trace.",
+      "assumptions": [
+        "Only decoded events for the node enter its history. The current watermark persists through replay."
+      ],
+      "unit": "Final modeled snapshot, including value bytes.",
+      "boundary": "Equal-version conflicting inputs can leave different nodes holding different values.",
+      "witness": "A node that sees v7, then v5, then a conflicting v7 keeps the first v7."
+    },
+    {
+      "id": "agreement",
+      "title": "Agreement at the same version",
+      "theorem": "Flooding.rust_agreement",
+      "statement": "Two final node snapshots with the same version have the same value when every given snapshot uses the version’s designated value.",
+      "property": "Conditional agreement",
+      "scope": "Network",
+      "quantifies": "Any two nodes and their final snapshots in a successful finite replay.",
+      "assumptions": [
+        "All initially stored and decoded input snapshots use the same value function for each version."
+      ],
+      "unit": "Equality of value bytes at the same installed version.",
+      "boundary": "Nodes may finish at different versions. Untrusted inputs can violate the shared value premise.",
+      "witness": "Conflicting values for v7 invalidate the premise even though each node locally rejects duplicates."
+    },
+    {
+      "id": "convergence",
+      "title": "Convergence after delivery",
+      "theorem": "Flooding.rust_convergence_after_highest_delivery",
+      "statement": "If every node receives the designated highest version, every node ends with that version and its designated value.",
+      "property": "Conditional progress",
+      "scope": "Network",
+      "quantifies": "Every node in a successfully replayed finite trace and a chosen highest version.",
+      "assumptions": [
+        "No initial or decoded snapshot exceeds that version; all snapshots obey the version-to-value map; each node has a decoded delivery of the chosen version."
+      ],
+      "unit": "Every node’s final modeled snapshot.",
+      "boundary": "The topology and radio cannot supply coverage automatically. A node missing the highest version is outside the claim.",
+      "witness": "The lost delivery leaves C empty even though B requested its broadcast."
+    }
+  ],
+  "implementation": {
+    "model": "The finite replay runs the extracted handler on supplied byte frames and logs one logical request per accepted frame of the counted version. Node watermarks persist.",
+    "rust": "The extracted handler returns the accepted snapshot and original bytes. The receive wrapper copies value bytes into node state and emits the broadcast callback. Local publication constructs a frame and goes through the same receive path.",
+    "hardware": "The adapter passes incoming bytes to the wrapper and passes the resulting request to ESP-NOW. Radio attempts, successful delivery and restart recovery require separate guarantees."
+  }
+}

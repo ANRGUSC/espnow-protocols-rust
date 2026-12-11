@@ -1,0 +1,393 @@
+{
+  "slug": "consensus",
+  "title": "Flood-and-majority voting",
+  "proof": "Consensus",
+  "example": "protocols/consensus",
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "question": "Can two nodes decide differently from the votes they have heard?",
+  "rule": "Record the first vote per origin. At the first decision timer, latch true if a strict majority of recorded votes are YES; otherwise latch false.",
+  "default": "same-authentic-votes",
+  "pseudocode": "votes = {own origin: own vote}; decision = unset\non propose timer: request broadcast(own vote)\non valid ballot from a new origin:\n    record ballot; request broadcast(ballot)\non decision timer while decision is unset:\n    decision = (YES count > total count / 2); report(decision)",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/consensus/src/transition.rs",
+      "symbol": "majority"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/Consensus/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/Consensus/Network.lean"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/consensus/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "tests": [
+    {
+      "label": "Host regression: tie, conflicting duplicate and late YES",
+      "path": "protocols/consensus/tests/decisions.rs",
+      "symbol": "flood_and_majority_breaks_a_tie_to_false_and_latches_it"
+    },
+    {
+      "label": "Simulator: opposite decisions with total loss",
+      "path": "sim/tests/majority_loss.rs",
+      "symbol": "flood_and_majority_can_disagree_under_total_loss"
+    },
+    {
+      "label": "Simulator: shared votes yield the same result",
+      "path": "sim/tests/protocols.rs",
+      "symbol": "vote_collection_and_election_converge_when_all_messages_arrive"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 155,
+      "y": 95
+    },
+    {
+      "id": "B",
+      "x": 485,
+      "y": 95
+    },
+    {
+      "id": "C",
+      "x": 485,
+      "y": 219
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ],
+    [
+      "B",
+      "C"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "tie-and-late-vote",
+      "title": "Matching votes at decision time, then a late YES",
+      "steps": [
+        {
+          "event": "Each node seeds its own ballot",
+          "caption": "The two ledgers shown are A’s (A votes NO) and B’s (B votes YES). C supplies a late YES in this schedule.",
+          "states": {
+            "A": "0/1 YES · open",
+            "B": "1/1 YES · open",
+            "C": "Own vote YES"
+          }
+        },
+        {
+          "event": "A requests a broadcast of its NO",
+          "caption": "The announcement timer causes one broadcast request. B’s ledger stays unchanged until delivery.",
+          "states": {
+            "A": "0/1 YES · open",
+            "B": "1/1 YES · open",
+            "C": "Own vote YES"
+          }
+        },
+        {
+          "event": "A’s NO reaches B",
+          "caption": "B records A’s delivered NO and requests a forward. B now has one YES and one NO.",
+          "active": [
+            "A",
+            "B"
+          ],
+          "states": {
+            "A": "0/1 YES · open",
+            "B": "1/2 YES · open",
+            "C": "Own vote YES"
+          }
+        },
+        {
+          "event": "B requests a broadcast of its YES",
+          "caption": "This is B’s own announcement. It is separate from the request to forward A’s ballot.",
+          "states": {
+            "A": "0/1 YES · open",
+            "B": "1/2 YES · open",
+            "C": "Own vote YES"
+          }
+        },
+        {
+          "event": "B’s YES reaches A",
+          "caption": "A records B’s own ballot from B’s announcement and requests a forward. Both ledgers now contain A: NO and B: YES.",
+          "active": [
+            "B",
+            "A"
+          ],
+          "states": {
+            "A": "1/2 YES · open",
+            "B": "1/2 YES · open",
+            "C": "Own vote YES"
+          }
+        },
+        {
+          "event": "C requests a broadcast of its YES",
+          "caption": "The scheduler holds the delivery to B until after both displayed decision timers.",
+          "states": {
+            "A": "1/2 YES · open",
+            "B": "1/2 YES · open",
+            "C": "Own vote YES"
+          }
+        },
+        {
+          "event": "A’s decision timer fires",
+          "caption": "A records false because one YES out of two is a tie. B is still undecided until its independent timer is serviced.",
+          "states": {
+            "A": "1/2 YES · false",
+            "B": "1/2 YES · open",
+            "C": "Own vote YES"
+          }
+        },
+        {
+          "event": "B’s decision timer fires",
+          "caption": "B uses the same authentic origins at its own timer and also records false.",
+          "states": {
+            "A": "1/2 YES · false",
+            "B": "1/2 YES · false",
+            "C": "Own vote YES"
+          }
+        },
+        {
+          "event": "C’s delayed YES reaches B",
+          "caption": "B records the new vote and requests a forward of C’s original ballot. B’s tally becomes two YES out of three while its decision stays false.",
+          "active": [
+            "C",
+            "B"
+          ],
+          "states": {
+            "A": "1/2 YES · false",
+            "B": "2/3 YES · false",
+            "C": "Own vote YES"
+          }
+        },
+        {
+          "event": "B’s forward of C’s YES reaches A",
+          "caption": "A now also has a strict YES majority in its live ledger. The decision latched at its timer is still false.",
+          "active": [
+            "B",
+            "A"
+          ],
+          "states": {
+            "A": "2/3 YES · false",
+            "B": "2/3 YES · false",
+            "C": "Own vote YES"
+          }
+        }
+      ]
+    },
+    {
+      "id": "isolated",
+      "title": "Peer votes lost before decision time",
+      "steps": [
+        {
+          "event": "A seeds NO and B seeds YES",
+          "caption": "Each node initially knows just its own ballot in this two-participant schedule.",
+          "states": {
+            "A": "0/1 YES · open",
+            "B": "1/1 YES · open",
+            "C": "Outside this run"
+          }
+        },
+        {
+          "event": "A requests a broadcast of its NO",
+          "caption": "The announcement timer causes one broadcast request. B’s ledger stays unchanged until delivery.",
+          "states": {
+            "A": "0/1 YES · open",
+            "B": "1/1 YES · open",
+            "C": "Outside this run"
+          }
+        },
+        {
+          "event": "A’s NO delivery to B is lost",
+          "caption": "A has requested a broadcast, but B never receives that ballot. B still knows only its own YES.",
+          "states": {
+            "A": "0/1 YES · open",
+            "B": "1/1 YES · open",
+            "C": "Outside this run"
+          },
+          "active": [
+            "A",
+            "B"
+          ],
+          "kind": "drop"
+        },
+        {
+          "event": "B requests a broadcast of its YES",
+          "caption": "This is B’s own announcement. It is separate from the request to forward A’s ballot.",
+          "states": {
+            "A": "0/1 YES · open",
+            "B": "1/1 YES · open",
+            "C": "Outside this run"
+          }
+        },
+        {
+          "event": "B’s YES delivery to A is lost",
+          "caption": "B has requested a broadcast, but A never receives that ballot. A still knows only its own NO.",
+          "states": {
+            "A": "0/1 YES · open",
+            "B": "1/1 YES · open",
+            "C": "Outside this run"
+          },
+          "active": [
+            "B",
+            "A"
+          ],
+          "kind": "drop"
+        },
+        {
+          "event": "A’s decision timer fires",
+          "caption": "With only its own NO, A records false. B has yet to decide.",
+          "states": {
+            "A": "0/1 YES · false",
+            "B": "1/1 YES · open",
+            "C": "Outside this run"
+          }
+        },
+        {
+          "event": "B’s decision timer fires",
+          "caption": "B records true from its own YES. A and B used different origin sets at their decision timers.",
+          "states": {
+            "A": "0/1 YES · false",
+            "B": "1/1 YES · true",
+            "C": "Outside this run"
+          }
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "same-authentic-votes",
+      "title": "Agreement on the same authentic votes",
+      "theorem": "Consensus.rust_same_authentic_votes_agree",
+      "statement": "Two nodes using the same known set of authentic vote origins at their first deciding timers record equal decisions.",
+      "property": "Conditional agreement",
+      "scope": "Network",
+      "quantifies": "Any two Rust-linked histories, each split into events before and after its own first deciding timer.",
+      "assumptions": [
+        "Each node’s own vote and all pre-decision receives agree with one fixed vote function for all origins.",
+        "Both decisions are unset at their selected timers, and the sets of known vote origins at those two moments match.",
+        "The Rust-linked history supplies counts consistent with the modeled ballot table."
+      ],
+      "unit": "Equality of the two latched decision fields.",
+      "source": {
+        "path": "proofs/Consensus/Network.lean",
+        "symbol": "origins"
+      },
+      "boundary": "Timers may fire at different times. Complete delivery and agreement under omission are outside this claim.",
+      "witness": "A and B may receive ballots in different orders. If both decide with A: NO and B: YES, each records false."
+    },
+    {
+      "id": "majority-at-timer",
+      "title": "Strict majority at the first deciding timer",
+      "theorem": "Consensus.rust_majority_at_deciding_timer",
+      "statement": "The first deciding timer records the majority of ballots present at that event. A tie yields false.",
+      "property": "Safety",
+      "scope": "Local history",
+      "quantifies": "Any finite Rust-linked history with a selected decision event and arbitrary prefix and suffix.",
+      "assumptions": [
+        "The decision is still unset at the selected event.",
+        "The history supplies the extracted majority operation with the modeled YES and total counts."
+      ],
+      "unit": "The persistent decision field, computed by comparing twice the YES count with the total.",
+      "source": {
+        "path": "proofs/Consensus/Network.lean",
+        "symbol": "tally"
+      },
+      "boundary": "The Rust event wrapper supplies the actual counts and invokes the report callback. Timer service is a runtime condition.",
+      "witness": "One YES out of two produces false. Two YES out of three produce true when both have arrived before the timer."
+    },
+    {
+      "id": "decision-latched",
+      "title": "Late ballots leave the decision unchanged",
+      "theorem": "Consensus.rust_latches_decision",
+      "statement": "An already-recorded decision survives any finite Rust-linked continuation.",
+      "property": "Safety",
+      "scope": "Local history",
+      "quantifies": "Any initial state with a decision, either Boolean outcome and any subsequent Rust-linked event sequence.",
+      "assumptions": [
+        "One execution retains the in-memory decision state through replay."
+      ],
+      "unit": "Equality between the stored decision before and after a continuation.",
+      "source": {
+        "path": "proofs/Consensus/Network.lean",
+        "symbol": "decide"
+      },
+      "boundary": "The live tally may still change and fresh ballots may still be forwarded. Persistence across reset is outside this model.",
+      "witness": "A’s tie records false, then a late YES raises the live tally to two out of three while false remains recorded."
+    },
+    {
+      "id": "forward-once",
+      "title": "First vote per origin",
+      "theorem": "Consensus.rust_forwards_once_per_origin",
+      "statement": "A node records and forwards the first valid ballot per previously unknown origin. The origin list of receive-triggered forwards is duplicate-free.",
+      "property": "Resource bound",
+      "scope": "Local history",
+      "quantifies": "Any own ballot and finite Rust-linked receive-and-timer history starting from initialization.",
+      "assumptions": [
+        "The node starts with its own ballot and retains its ledger throughout one run."
+      ],
+      "unit": "One modeled forward action attributable to a fresh ballot arrival.",
+      "source": {
+        "path": "proofs/Consensus/Network.lean",
+        "symbol": "forwarded"
+      },
+      "boundary": "The node’s own proposal broadcast is scheduled separately. Actual radio transmissions are outside the count.",
+      "witness": "B’s first YES is recorded. A later contradictory NO carrying origin B is discarded."
+    },
+    {
+      "id": "ballot-wire",
+      "title": "Ballot wire format",
+      "theorem": "Consensus.rust_decode_correct",
+      "statement": "The extracted decoder matches the specification on every byte slice. It accepts exactly three bytes with tag 1, origin A–Z and a vote byte of 0 or 1.",
+      "property": "Encoding",
+      "scope": "Local",
+      "quantifies": "Every Rust byte slice.",
+      "assumptions": [
+        "The specification interprets payload bytes as unsigned values."
+      ],
+      "unit": "Decoded ballot or rejection, returned successfully.",
+      "source": {
+        "path": "protocols/consensus/src/transition.rs",
+        "symbol": "decode"
+      },
+      "boundary": "The decoder validates the fields. Authenticity is an independent hypothesis in the agreement result.",
+      "witness": "[1, 66, 1] is B’s YES. [1, 66, 2] is rejected."
+    },
+    {
+      "id": "isolation",
+      "title": "Isolation can break agreement",
+      "theorem": "Consensus.isolated_nodes_can_disagree",
+      "statement": "The model exhibits opposite decisions for two isolated nodes whose own votes differ.",
+      "property": "Counterexample",
+      "scope": "Network",
+      "quantifies": "Two specific local histories containing one timer event and no receive events.",
+      "assumptions": [
+        "The two nodes start with opposite own votes and receive no peer votes before deciding."
+      ],
+      "unit": "One final decision is true and the other is false.",
+      "source": {
+        "path": "sim/tests/majority_loss.rs",
+        "symbol": "flood_and_majority_can_disagree_under_total_loss"
+      },
+      "boundary": "The model witness chooses A: YES and B: NO. The host test and illustrative branch swap those labels and exercise the corresponding isolated outcome.",
+      "witness": "A NO-only ledger decides false while a YES-only ledger decides true."
+    }
+  ],
+  "implementation": {
+    "model": "The Rust-linked history models deliveries and decision timers over a ledger of first-seen ballots. Agreement compares the authentic origin sets used at the two deciding events.",
+    "rust": "The extracted helpers implement framing, the first-seen gate and majority arithmetic. The event wrapper updates the ballot table, supplies counts and emits forwards and reports.",
+    "hardware": "The adapter has no mechanism to align decision times or ensure delivery by a deadline. Lost or delayed votes can leave different ledgers, and the in-memory decision can be lost on reset."
+  }
+}
