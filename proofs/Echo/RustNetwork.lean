@@ -110,11 +110,43 @@ theorem rust_network_recorded_child (log : RustLog) (authentic : log.Authentic)
     log.run.complete child ∧ log.run.parent child = some node :=
   Network.recorded_child_sound (rust_log_valid log authentic) recorded
 
+theorem rust_network_child_set_sound (log : RustLog) (authentic : log.Authentic)
+    {node child : Node} (recorded : child ∈ (Causal.final log.model node).children) :
+    log.run.complete child ∧ log.run.parent child = some node :=
+  rust_network_recorded_child log authentic
+    ((Execution.final_child_iff log.model node child).mp recorded)
+
 theorem rust_network_root_completion_sound (log : RustLog) (authentic : log.Authentic)
     (rootComplete : log.run.complete log.run.root) {node : Node}
     (reachable : Network.Reachable log.run.edge log.run.root node) :
     log.run.joined node ∧ log.run.complete node :=
   Network.root_completion_sound (rust_log_valid log authentic) rootComplete reachable
+
+theorem rust_network_report_sound (log : RustLog) (authentic : log.Authentic)
+    {time : Nat} {id : U8} {input : RustInput} {before after : State} {prior actions : List Action}
+    (recorded : log.events[time]? = some ⟨id, input⟩)
+    (snapshot : log.snapshot time id = .ok (before, prior))
+    (step : rustStep before id input = .ok (after, actions)) (reported : .report ∈ actions)
+    {node : Node} (reachable : Network.Reachable log.run.edge log.run.root node) :
+    id.val = log.run.root ∧ log.run.joined node ∧ log.run.complete node := by
+  have modelEvent : log.model.events[time]? = some ⟨id.val, input.model⟩ := by
+    change (log.events.map RustEvent.model)[time]? = _
+    simp [recorded, RustEvent.model]
+  have bound : time < log.model.events.length := by
+    by_cases inLog : time < log.model.events.length
+    · exact inLog
+    · simp [List.getElem?_eq_none (Nat.le_of_not_gt inLog)] at modelEvent
+  rw [rust_snapshot_correct] at snapshot
+  injection snapshot with pair
+  have beforeState : Causal.snapshot log.model time id.val = before := congrArg Prod.fst pair
+  have sameId : id.val = before.id := by rw [← beforeState, Causal.snapshot_id]
+  rw [rust_step_correct before id input sameId] at step
+  injection step with pair
+  have effects : (Trace.step before input.model).2 = actions := congrArg Prod.snd pair
+  have modelReport : Action.report ∈ (Trace.step (Causal.snapshot log.model time id.val) input.model).2 := by
+    rwa [beforeState, effects]
+  obtain ⟨root, complete⟩ := Execution.observed_report_is_root log.model bound modelEvent modelReport
+  exact ⟨root, rust_network_root_completion_sound log authentic complete reachable⟩
 
 theorem rust_network_delivery_completes (log : RustLog) (authentic : log.Authentic)
     (delivery : Network.DeliveryClosed log.run) {node : Node}

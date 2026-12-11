@@ -179,4 +179,50 @@ theorem completion_sends_echo (s : State) (input : Input) (peer : Node)
     | join => exact joined (some sender) complete parent
     | acceptEcho | acceptReject => exact finish_completes_with_echo _ peer incomplete complete parent
 
+structure ReportCause (before after : State) : Prop where
+  incomplete : before.complete = false
+  complete : after.complete = true
+  noPending : after.pending = []
+  noParent : after.parent = none
+
+private theorem finish_report {before s : State} (sameComplete : s.complete = before.complete)
+    (report : Action.report ∈ (finish s).2) : ReportCause before (finish s).1 := by
+  simp only [finish] at report ⊢
+  split at report
+  · rename_i ready
+    have empty : s.pending = [] := by cases h : s.pending <;> simp_all
+    have fresh : before.complete = false := by simp_all
+    cases parent : s.parent with
+    | none =>
+      have cause : ReportCause before {s with complete := true} := ⟨fresh, rfl, empty, parent⟩
+      simpa [ready, parent] using cause
+    | some peer => simp [parent] at report
+  · simp at report
+
+private theorem join_report {s : State} {parent : Option Node}
+    (report : Action.report ∈ (join s parent).2) : ReportCause s (join s parent).1 := by
+  simp only [join, List.mem_append] at report
+  rcases report with explore | finishReport
+  · obtain ⟨_, _, equal⟩ := List.mem_map.mp explore
+    contradiction
+  · exact finish_report rfl finishReport
+
+theorem report_provenance (s : State) (input : Input)
+    (report : Action.report ∈ (step s input).2) : ReportCause s (step s input).1 := by
+  cases input with
+  | timer token =>
+    simp only [step, Echo.timer] at report ⊢
+    split at report
+    · rename_i starts
+      simp only [starts]
+      exact join_report report
+    · simp at report
+  | receive sender bytes =>
+    simp only [step, Echo.receive] at report ⊢
+    generalize h : reception _ _ _ _ _ _ _ = result at report ⊢
+    cases result with
+    | ignore | reject => simp [applyReception] at report
+    | join => exact join_report report
+    | acceptEcho | acceptReject => exact finish_report rfl report
+
 end Echo.Provenance

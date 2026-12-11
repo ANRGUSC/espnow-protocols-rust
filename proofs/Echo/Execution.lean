@@ -250,4 +250,76 @@ theorem reject_cause (log : Log) (authentic : log.Authentic) (rootParent : (fina
       subst peer
       exact ⟨Or.inr rfl, by simp [rootParent]⟩
 
+theorem observed_report_is_root (log : Log) {time node : Nat} {input : Input}
+    (bound : time < log.events.length) (recorded : log.events[time]? = some ⟨node, input⟩)
+    (reported : Action.report ∈ (step (snapshot log time node) input).2) :
+    node = 65 ∧ (final log 65).complete = true := by
+  have report := Provenance.report_provenance _ _ reported
+  have next := snapshot_after_event log recorded
+  have complete : (snapshot log (time + 1) node).complete = true := next ▸ report.complete
+  have persists := snapshot_complete log (Nat.succ_le_of_lt bound) node complete
+  have joined := snapshot_joined_of_complete log (time + 1) node complete
+  have ⟨finalJoined, parentStable⟩ := snapshot_joined_parent log (Nat.succ_le_of_lt bound) node joined
+  by_cases root : node = 65
+  · subst node
+    exact ⟨rfl, persists⟩
+  · obtain ⟨peer, parent⟩ := joined_nonroot_parent log finalJoined root
+    have noParent : (final log node).parent = none := parentStable.trans (next ▸ report.noParent)
+    rw [noParent] at parent
+    contradiction
+
+private theorem finish_children (s : State) : (finish s).1.children = s.children := by
+  simp only [finish]
+  split <;> rfl
+
+private theorem step_child_iff (s : State) (input : Input) (child : Node) :
+    child ∈ (step s input).1.children ↔
+      child ∈ s.children ∨ consumes s input = some (.echo child) := by
+  cases input with
+  | timer token =>
+    simp only [step, Echo.timer, consumes]
+    split <;> simp [join, finish_children]
+  | receive peer bytes =>
+    simp only [step, Echo.receive, consumes]
+    cases reception s.id s.joined (s.parent == some peer) (s.neighbors.contains peer)
+        (s.pending.contains peer) peer bytes <;>
+      simp [applyReception, join, resolve, finish_children, eq_comm]
+
+private theorem children_iff_history (log : Log) {time : Nat} (bound : time ≤ log.events.length)
+    (node child : Node) : child ∈ (snapshot log time node).children ↔
+      ∃ earlier < time, consumedAt log earlier node = some (.echo child) := by
+  induction time with
+  | zero => simp [snapshot, inbox, Trace.perform]
+  | succ time ih =>
+    have canRead : time < log.events.length := by omega
+    let event := log.events[time]
+    have recorded : log.events[time]? = some event := List.getElem?_eq_getElem canRead
+    have next := snapshot_next log recorded node
+    have nextHistory : (∃ earlier < time + 1, consumedAt log earlier node = some (.echo child)) ↔
+        (∃ earlier < time, consumedAt log earlier node = some (.echo child)) ∨
+          consumedAt log time node = some (.echo child) := by
+      constructor
+      · rintro ⟨earlier, order, observation⟩
+        by_cases strictly : earlier < time
+        · exact .inl ⟨earlier, strictly, observation⟩
+        · have : earlier = time := by omega
+          subst earlier
+          exact .inr observation
+      · rintro (⟨earlier, order, observation⟩ | now)
+        · exact ⟨earlier, by omega, observation⟩
+        · exact ⟨time, by omega, now⟩
+    rw [next, nextHistory]
+    by_cases same : event.node = node
+    · simp [same, step_child_iff, ih (by omega), consumedAt, recorded]
+    · simp [same, ih (by omega), consumedAt, recorded]
+
+/-- The recorded child set is exactly the peers whose Echo replies were consumed. -/
+theorem final_child_iff (log : Log) (node child : Node) :
+    child ∈ (final log node).children ↔ reply log node child = some .echo := by
+  rw [final, children_iff_history log (Nat.le_refl _) node child]
+  constructor
+  · rintro ⟨time, bound, observation⟩
+    exact observed_echo_accepted log bound observation
+  · exact echo_observation log
+
 end Echo.Execution

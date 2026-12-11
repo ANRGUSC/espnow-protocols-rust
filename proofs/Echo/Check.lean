@@ -1,4 +1,5 @@
 import Echo.RustNetwork
+import Echo.Examples
 import Lean.Util.CollectAxioms
 
 open Lean Elab Command
@@ -15,8 +16,11 @@ run_cmd do
       `Echo.Causal.parent_cause, `Echo.Execution.complete_iff, `Echo.Execution.reply_unique,
       `Echo.rust_authentic_refines, `Echo.rust_log_valid, `Echo.rust_network_parent_acyclic,
       `Echo.rust_network_joined_has_root, `Echo.rust_network_recorded_child,
+      `Echo.rust_network_child_set_sound, `Echo.Execution.final_child_iff,
       `Echo.rust_network_root_completion_sound, `Echo.rust_network_delivery_completes,
+      `Echo.rust_network_report_sound, `Echo.Execution.observed_report_is_root,
       `Echo.rust_network_serviced_completes, `Echo.Delivery.serviced_delivery_closed,
+      `Echo.Examples.delivered_pair_completes, `Echo.Examples.lost_reply_waits,
       `Echo.Network.parent_acyclic, `Echo.Network.joined_has_root,
       `Echo.Network.recorded_child_sound, `Echo.Network.completed_parent_records_child,
       `Echo.Network.root_completion_sound, `Echo.Network.delivery_closed_completes_component,
