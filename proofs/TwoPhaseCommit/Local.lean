@@ -21,6 +21,9 @@ def rustState (s : TwoPhaseCommit.State) : RustState :=
   cases s
   rfl
 
+theorem rust_fresh_correct :
+    Generated.transition.State.fresh = .ok (rustState TwoPhaseCommit.fresh) := rfl
+
 private def planOf : Generated.transition.Plan → TwoPhaseCommit.Plan
   | .Idle => .idle
   | .Prepare => .prepare
@@ -47,11 +50,9 @@ private def frameOf : Generated.transition.Frame → TwoPhaseCommit.Frame
   | .Vote yes => .vote yes
   | .Decision yes => .decision yes
 
-@[simp] private theorem frame_roundtrip (o : Option TwoPhaseCommit.Frame) :
-    (o.map packFrame).map frameOf = o := by
-  cases o with
-  | none => rfl
-  | some f => cases f <;> rfl
+@[simp] private theorem frame_roundtrip : frameOf ∘ packFrame = id := by
+  funext f
+  cases f <;> rfl
 
 def bytesOf (bytes : Slice U8) : List Nat := bytes.val.map (·.val)
 
@@ -64,11 +65,22 @@ theorem rust_decode_correct (bytes : Slice U8) :
   unfold bytesOf
   generalize h : bytes.val = raw
   rcases raw with _ | ⟨tag, _ | ⟨value, _ | ⟨extra, tail⟩⟩⟩
-  all_goals simp [Generated.transition.decode, h, Bind.bind, Pure.pure, TwoPhaseCommit.decode]
+  all_goals simp [Generated.transition.decode, h, bind_ok, TwoPhaseCommit.decode]
+  all_goals try omega
   all_goals
-    by_cases t1 : tag.val = 1 <;> by_cases t2 : tag.val = 2 <;> by_cases t3 : tag.val = 3 <;>
-      by_cases v0 : value.val = 0 <;> by_cases v1 : value.val = 1 <;>
-      by_cases vmax : 1 < value.val <;> simp_all [TwoPhaseCommit.decode, packFrame] <;> omega
+    by_cases v0 : value.val = 0
+    · by_cases t1 : tag.val = 1
+      · simp_all [packFrame]
+      · by_cases t2 : tag.val = 2
+        · simp_all [packFrame]
+        · by_cases t3 : tag.val = 3 <;> simp_all [packFrame]
+    · by_cases v1 : value.val = 1
+      · by_cases t2 : tag.val = 2
+        · simp_all [packFrame]
+        · by_cases t3 : tag.val = 3 <;> simp_all [packFrame]
+      · have large : 1 < value.val := by omega
+        have tooLarge : ¬ value.val ≤ 1 := by omega
+        simp [v0, large, tooLarge]
 
 theorem rust_finish_correct (s : RustState) :
     observe (Generated.transition.finish s) = .ok (TwoPhaseCommit.finish (stateOf s)) := by
@@ -82,25 +94,36 @@ theorem rust_finish_correct (s : RustState) :
 theorem rust_record_vote_correct (s : RustState) (sender : U8) (yes : Bool) :
     observe (Generated.transition.record_vote s sender yes) =
       .ok (recordVote (stateOf s) sender.val yes) := by
-  rcases s with ⟨started, p, q, r, decision⟩
-  cases started <;> cases decision <;>
-    by_cases hp : sender.val = 80 <;> by_cases hq : sender.val = 81 <;> by_cases hr : sender.val = 82 <;>
-    cases p <;> cases q <;> cases r <;>
-      simp_all [Generated.transition.record_vote, recordVote, rust_finish_correct, stateOf, planOf,
-        core.option.Option.is_none, core.option.Option.is_some]
+  cases started : s.started <;> cases decided : s.decision <;>
+    simp [Generated.transition.record_vote, recordVote, started, decided, stateOf, planOf,
+      core.option.Option.is_none, core.option.Option.is_some]
+  by_cases hp : sender.val = 80
+  · cases slot : s.p <;>
+      simp [hp, slot, rust_finish_correct, stateOf, planOf, started, decided]
+  · by_cases hq : sender.val = 81
+    · cases slot : s.q <;>
+        simp [hq, slot, rust_finish_correct, stateOf, planOf, started, decided]
+    · by_cases hr : sender.val = 82
+      · cases slot : s.r <;>
+          simp [hr, slot, rust_finish_correct, stateOf, planOf, started, decided]
+      · simp [hp, hq, hr, stateOf, planOf, started, decided]
 
 theorem rust_receive_correct (id : U8) (willing : Bool) (s : RustState) (sender : U8)
     (frame : Option Generated.transition.Frame) :
     observe (Generated.transition.receive id willing s sender frame) =
       .ok (TwoPhaseCommit.receive id.val willing (stateOf s) sender.val (frame.map frameOf)) := by
-  rcases frame with _ | (_ | yes | yes)
-  all_goals
-    by_cases isCoordinator : id.val = 67 <;> by_cases isP : id.val = 80 <;>
-      by_cases isQ : id.val = 81 <;> by_cases isR : id.val = 82 <;> by_cases source : sender.val = 67 <;>
-      cases started : s.started <;> cases decision : s.decision <;>
-      simp_all [Generated.transition.receive, TwoPhaseCommit.receive, participant, stateOf, frameOf,
-        planOf, rust_record_vote_correct, core.option.Option.is_none]
-  all_goals split <;> simp_all [stateOf, planOf]
+  by_cases isCoordinator : id.val = 67
+  · rcases frame with _ | (_ | yes | yes) <;>
+      simp [Generated.transition.receive, TwoPhaseCommit.receive, isCoordinator, participant, frameOf, planOf,
+        rust_record_vote_correct]
+  · by_cases isP : id.val = 80 <;> by_cases isQ : id.val = 81 <;> by_cases isR : id.val = 82 <;>
+      simp_all [Generated.transition.receive, participant, TwoPhaseCommit.receive]
+    all_goals
+      rcases frame with _ | (_ | yes | (_ | _)) <;>
+        by_cases source : sender.val = 67 <;> cases started : s.started <;>
+        cases decision : s.decision <;>
+        simp [frameOf, planOf, stateOf, core.option.Option.is_none, *]
+    all_goals cases willing <;> simp_all [stateOf, planOf]
 
 theorem rust_frame_correct (id : U8) (willing : Bool) (s : RustState) (sender : U8)
     (bytes : Slice U8) :
@@ -111,7 +134,7 @@ theorem rust_frame_correct (id : U8) (willing : Bool) (s : RustState) (sender : 
 theorem rust_timer_correct (id : U8) (s : RustState) (token : U8) :
     observe (Generated.transition.on_timer id s token) = .ok (onTimer id.val (stateOf s) token.val) := by
   by_cases h : id.val = 67 <;> by_cases tick : token.val = 0 <;> cases started : s.started <;>
-    simp [Generated.transition.on_timer, onTimer, stateOf, h, tick, planOf, *]
+    simp [Generated.transition.on_timer, onTimer, stateOf, planOf, *]
 
 private def encoded (bytes : Aeneas.Std.Array U8 2#usize) : List Nat :=
   bytes.val.map fun byte : U8 => byte.val

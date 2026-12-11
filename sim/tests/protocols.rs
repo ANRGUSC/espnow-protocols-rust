@@ -354,7 +354,12 @@ fn two_phase_commit_stays_undecided_when_a_vote_is_lost() {
     );
 
     sim.run_until(30_000);
-    for id in [COORDINATOR, PARTICIPANTS[0], PARTICIPANTS[1], PARTICIPANTS[2]] {
+    for id in [
+        COORDINATOR,
+        PARTICIPANTS[0],
+        PARTICIPANTS[1],
+        PARTICIPANTS[2],
+    ] {
         assert_eq!(sim.node(id).unwrap().decision(), None);
     }
     assert!(sim.trace().iter().any(|entry| matches!(entry,

@@ -32,11 +32,11 @@ instance (id : Nat) : Decidable (participant id) :=
   inferInstanceAs (Decidable (id = 80 ∨ id = 81 ∨ id = 82))
 
 def decode : List Nat → Option Frame
-  | [1, 0] => some .prepare
-  | [2, 0] => some (.vote false)
-  | [2, 1] => some (.vote true)
-  | [3, 0] => some (.decision false)
-  | [3, 1] => some (.decision true)
+  | [tag, value] =>
+    if tag = 1 ∧ value = 0 then some .prepare
+    else if tag = 2 ∧ value ≤ 1 then some (.vote (decide (value = 1)))
+    else if tag = 3 ∧ value ≤ 1 then some (.decision (decide (value = 1)))
+    else none
   | _ => none
 
 def finish (s : State) : State × Plan :=
@@ -331,11 +331,12 @@ theorem timer_started_mono (id : Nat) (s : State) (token : Nat) (started : s.sta
     (onTimer id s token).1.started = true := by
   simp [onTimer, started]
 
-theorem decode_encode (frame : Frame) :
-    decode (match frame with
-      | .prepare => [1, 0]
-      | .vote yes => [2, yes.toNat]
-      | .decision yes => [3, yes.toNat]) = some frame := by
+def encode : Frame → List Nat
+  | .prepare => [1, 0]
+  | .vote yes => [2, yes.toNat]
+  | .decision yes => [3, yes.toNat]
+
+theorem decode_encode (frame : Frame) : decode (encode frame) = some frame := by
   cases frame with
   | prepare => rfl
   | vote yes | decision yes => cases yes <;> rfl
@@ -355,16 +356,17 @@ theorem record_vote_complete (s : State) (sender : Nat) (yes : Bool)
     (before : completeVotes s → ∃ outcome, s.decision = some outcome)
     (available : completeVotes (recordVote s sender yes).1) :
     ∃ outcome, (recordVote s sender yes).1.decision = some outcome := by
-  unfold recordVote at available ⊢
+  revert available
+  unfold recordVote
   split
   · split
-    · exact finish_complete _ available
+    · exact finish_complete _
     · split
-      · exact finish_complete _ available
+      · exact finish_complete _
       · split
-        · exact finish_complete _ available
-        · exact before available
-  · exact before available
+        · exact finish_complete _
+        · exact before
+  · exact before
 
 theorem record_vote_slot_latched (s : State) (sender : Nat) (yes : Bool) (peer : Nat)
     {old : Bool} (recorded : voteAt s peer = some old) :

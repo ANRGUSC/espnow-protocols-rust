@@ -15,9 +15,11 @@ bash scripts/verify-protocol flooding
 
 The script regenerates `Flooding/Generated/` from the production `protocols/flooding/src/wire.rs` using the ESP32-C3 Rust target, then builds the flooding proof library and checks the axioms used by its public results. `Flooding/Spec.lean` defines the independent byte-level specification. `Flooding/Local.lean` connects the extracted handler to that specification. `Flooding/Trace.lean` transfers the network theorems to traces that run the extracted handler. These traces count broadcast requests and take delivered frames as inputs. The runtime's packet delivery, state storage, and behavior across a reboot are separate obligations.
 
-The `Lean verification` workflow selects proof jobs from the Git change. Changes under `protocols/flooding/` or `proofs/Flooding/` select Flooding. Changes under `protocols/echo/` or `proofs/Echo/` select Echo. Shared dependency changes select both. A change outside the registered proof inputs skips extraction. The aggregate check reports whether the selected jobs passed or whether there were no affected proof targets.
+The `Lean verification` workflow selects proof jobs from the Git change. Changes to a registered protocol's crate or proof directory select its job. Shared dependency changes select all registered jobs. A change outside the registered proof inputs skips extraction. The aggregate check reports whether the selected jobs passed or whether there were no affected proof targets.
 
 See the [Echo proof targets, assumptions, and run commands](Echo/README.md) for the Echo-specific milestone.
+
+The [two-phase commit milestone](TwoPhaseCommit/README.md) covers one transaction with C as coordinator and P, Q, and R as participants.
 
 For each protocol verification milestone, record wall-clock time for target selection, Rust preparation and extraction, local Lean correspondence, global proofs, simulator regressions, and CI validation. Distinguish overlapping work, runner time, and environment disruptions. Use the same phases when comparing examples.
 

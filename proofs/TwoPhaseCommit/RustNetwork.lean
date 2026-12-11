@@ -5,15 +5,6 @@ open Aeneas Aeneas.Std
 
 namespace TwoPhaseCommit
 
-def frameBytes : TwoPhaseCommit.Frame → List Nat
-  | .prepare => [1, 0]
-  | .vote yes => [2, if yes then 1 else 0]
-  | .decision yes => [3, if yes then 1 else 0]
-
-theorem decode_frameBytes (frame : TwoPhaseCommit.Frame) :
-    TwoPhaseCommit.decode (frameBytes frame) = some frame := by
-  rcases frame with _ | (_ | _) | (_ | _) <;> rfl
-
 /-- Each step is evaluated by the extracted Rust transition. An authentic
 delivery bears the sender, recipient and encoded bytes of an earlier request. -/
 inductive RustReachable (consent : Nat → Bool) : World → Prop
@@ -26,7 +17,7 @@ inductive RustReachable (consent : Nat → Bool) : World → Prop
       {out : TwoPhaseCommit.State × TwoPhaseCommit.Plan} :
       RustReachable consent w →
       Message.mk sender.val id.val frame ∈ w.sent →
-      bytesOf bytes = frameBytes frame →
+      bytesOf bytes = encode frame →
       observe (Generated.transition.on_frame id (consent id.val) (rustState (w.nodes id.val)) sender bytes) = .ok out →
       RustReachable consent (w.apply id.val out)
 
@@ -40,7 +31,7 @@ theorem rust_trace_correct {consent : Nat → Bool} {w : World}
     rw [← result]
     exact Reachable.timer (node := id.val) (token := token.val) ih
   | @receipt w sender id bytes frame out _ sent encoded ran ih =>
-    rw [rust_frame_correct, state_roundtrip, encoded, onFrame, decode_frameBytes] at ran
+    rw [rust_frame_correct, state_roundtrip, encoded, onFrame, decode_encode] at ran
     have result := Result.ok_injective ran
     rw [← result]
     exact Reachable.receipt (message := ⟨sender.val, id.val, frame⟩) ih sent
@@ -55,5 +46,14 @@ theorem rust_commit_requires_all_yes {consent : Nat → Bool} {w : World}
     (peer : Nat) (configured : participant peer) :
     voteAt (w.nodes 67) peer = some true ∧ consent peer = true :=
   commit_requires_all_yes (rust_trace_correct history) commit peer configured
+
+theorem rust_serviced_transaction_finishes {consent : Nat → Bool} {w : World}
+    (history : RustReachable consent w)
+    (votes : ∀ peer, participant peer → VoteArrived consent w peer)
+    (decisions : ∀ yes, (w.nodes 67).decision = some yes → ∀ peer,
+      participant peer → DecisionArrived consent w peer yes) :
+    ∃ yes, (w.nodes 67).decision = some yes ∧
+      ∀ peer, participant peer → (w.nodes peer).decision = some yes :=
+  serviced_transaction_finishes (rust_trace_correct history) votes decisions
 
 end TwoPhaseCommit
