@@ -84,7 +84,10 @@ theorem rust_trace_correct (version : Nat) (state : FrameNetwork n) (events : Li
       have htail : tail = senders advance version (next advance state.toModel event.toModel)
           (rest.map FrameEvent.toModel) := congrArg Prod.snd heq
       simp [Bind.bind, Pure.pure, finish, senders, hfinal, htail, addSender, hrequest,
-        FrameEvent.toModel] <;> rfl
+        FrameEvent.toModel]
+      cases sent : (advance (state.toModel event.node)
+          ((Wire.decode (modelBytes event.frame)).map Wire.Snapshot.toModel)).2 <;>
+        simp [sent]
     | vis effect continuation => simp only [htrace, Bind.bind, bind_vis, vis_not_ok] at hrest
     | div => simp only [htrace, Bind.bind, bind_div, div_not_ok] at hrest
 
