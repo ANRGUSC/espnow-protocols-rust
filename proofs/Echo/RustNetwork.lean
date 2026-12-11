@@ -1,0 +1,124 @@
+import Echo.Execution
+import Echo.RustTrace
+
+open Aeneas Aeneas.Std
+
+namespace Echo
+
+structure RustEvent where
+  node : U8
+  input : RustInput
+
+def RustEvent.model (event : RustEvent) : Causal.Event :=
+  ⟨event.node.val, event.input.model⟩
+
+structure RustLog where
+  neighbors : Node → List Node
+  events : List RustEvent
+  symmetric : ∀ {a b}, b ∈ neighbors a → a ∈ neighbors b
+
+def RustLog.model (log : RustLog) : Causal.Log :=
+  ⟨log.neighbors, log.events.map RustEvent.model, log.symmetric⟩
+
+def rustInbox (events : List RustEvent) (node : Node) : List RustInput :=
+  events.filterMap fun event => if event.node.val = node then some event.input else none
+
+theorem rust_inbox_correct (events : List RustEvent) (node : Node) :
+    (rustInbox events node).map RustInput.model = Causal.inbox (events.map RustEvent.model) node := by
+  induction events with
+  | nil => rfl
+  | cons event rest ih =>
+    simp only [rustInbox, Causal.inbox, List.map_cons, List.filterMap_cons, RustEvent.model] at ih ⊢
+    by_cases here : event.node.val = node <;> simp [here, ih]
+
+def RustLog.snapshot (log : RustLog) (time : Nat) (id : U8) : Result (State × List Action) :=
+  rustReplay {id := id.val, neighbors := log.neighbors id.val} id
+    (rustInbox (log.events.take time) id.val)
+
+theorem rust_snapshot_correct (log : RustLog) (time : Nat) (id : U8) :
+    log.snapshot time id =
+      .ok (Trace.perform {id := id.val, neighbors := log.neighbors id.val}
+        (Causal.inbox (log.model.events.take time) id.val)) := by
+  simp only [RustLog.snapshot, rust_replay_correct _ _ _ rfl, rust_inbox_correct, RustLog.model,
+    List.take_map]
+
+/-- Each delivery refers to an earlier Rust-linked send with the same sender,
+recipient and bytes. Multiple deliveries can refer to one send. -/
+def RustLog.Authentic (log : RustLog) : Prop :=
+  ∀ {time node peer bytes}, log.events[time]? = some ⟨node, .receive peer bytes⟩ →
+    ∃ earlier input before priorActions after actions,
+      earlier < time ∧ log.events[earlier]? = some ⟨peer, input⟩ ∧
+      log.snapshot earlier peer = .ok (before, priorActions) ∧
+      rustStep before peer input = .ok (after, actions) ∧
+      .send node.val (frameOf bytes) ∈ actions
+
+theorem rust_authentic_refines (log : RustLog) (authentic : log.Authentic) : log.model.Authentic := by
+  intro time node peer bytes atTime
+  change (log.events.map RustEvent.model)[time]? = _ at atTime
+  rw [List.getElem?_map] at atTime
+  cases recorded : log.events[time]? with
+  | none => simp [recorded] at atTime
+  | some event =>
+    rcases event with ⟨receiver, input⟩
+    cases input with
+    | timer token => simp [recorded, RustEvent.model, RustInput.model] at atTime
+    | receive sender frame =>
+      simp [recorded, RustEvent.model, RustInput.model] at atTime
+      obtain ⟨rfl, rfl, rfl⟩ := atTime
+      obtain ⟨earlier, input, before, priorActions, after, actions, order, earlierEvent,
+        prior, step, sent⟩ := authentic recorded
+      rw [rust_snapshot_correct] at prior
+      injection prior with pair
+      have beforeState : Causal.snapshot log.model earlier sender.val = before :=
+        congrArg Prod.fst pair
+      have id : sender.val = before.id := by
+        rw [← beforeState, Causal.snapshot_id]
+      rw [rust_step_correct before sender input id] at step
+      injection step with pair
+      have effects : (Trace.step before input.model).2 = actions := congrArg Prod.snd pair
+      refine ⟨earlier, input.model, order, ?_, ?_⟩
+      · change (log.events.map RustEvent.model)[earlier]? = _
+        simp [earlierEvent, RustEvent.model]
+      · rwa [beforeState, effects]
+
+noncomputable def RustLog.run (log : RustLog) : Network.Run Node :=
+  Causal.summary log.model (Execution.reply log.model)
+
+theorem rust_log_valid (log : RustLog) (authentic : log.Authentic) : log.run.Valid where
+  symmetric := log.symmetric
+  join_in_prefix := fun joined => (Causal.join_time_first log.model _ joined).1
+  root_parent := Causal.root_parent log.model
+  joined_parent := Causal.joined_nonroot_parent log.model
+  parent_cause := Causal.parent_cause log.model (rust_authentic_refines log authentic)
+  complete_iff := Execution.complete_iff log.model
+  echo_cause := Execution.echo_cause log.model (rust_authentic_refines log authentic)
+  reject_cause := Execution.reject_cause log.model (rust_authentic_refines log authentic)
+    (Causal.root_parent log.model)
+
+theorem rust_network_parent_acyclic (log : RustLog) (authentic : log.Authentic) (node : Node) :
+    ¬ Network.Ancestor log.run node node :=
+  Network.parent_acyclic (rust_log_valid log authentic) node
+
+theorem rust_network_joined_has_root (log : RustLog) (authentic : log.Authentic)
+    {node : Node} (joined : log.run.joined node) :
+    node = log.run.root ∨ Network.Ancestor log.run node log.run.root :=
+  Network.joined_has_root (rust_log_valid log authentic) joined
+
+theorem rust_network_recorded_child (log : RustLog) (authentic : log.Authentic)
+    {node child : Node} (recorded : log.run.reply node child = some .echo) :
+    log.run.complete child ∧ log.run.parent child = some node :=
+  Network.recorded_child_sound (rust_log_valid log authentic) recorded
+
+theorem rust_network_root_completion_sound (log : RustLog) (authentic : log.Authentic)
+    (rootComplete : log.run.complete log.run.root) {node : Node}
+    (reachable : Network.Reachable log.run.edge log.run.root node) :
+    log.run.joined node ∧ log.run.complete node :=
+  Network.root_completion_sound (rust_log_valid log authentic) rootComplete reachable
+
+theorem rust_network_delivery_completes (log : RustLog) (authentic : log.Authentic)
+    (delivery : Network.DeliveryClosed log.run) {node : Node}
+    (reachable : Network.Reachable log.run.edge log.run.root node) :
+    log.run.joined node ∧ log.run.complete node :=
+  Network.delivery_closed_completes_component (rust_log_valid log authentic) delivery reachable
+
+end Echo

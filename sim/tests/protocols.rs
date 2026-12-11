@@ -200,7 +200,10 @@ fn echo_duplicate_parent_explore_does_not_finish_before_the_child() {
     let root = sim.node(A).unwrap();
     assert!(root.is_complete());
     assert_eq!(root.children().iter().collect::<Vec<_>>(), [B]);
-    assert_eq!(sim.node(B).unwrap().children().iter().collect::<Vec<_>>(), [C]);
+    assert_eq!(
+        sim.node(B).unwrap().children().iter().collect::<Vec<_>>(),
+        [C]
+    );
 }
 
 #[test]
@@ -231,8 +234,10 @@ fn echo_finite_schedule_can_lose_the_only_reply() {
     assert_eq!(
         sim.trace()
             .iter()
-            .filter(|entry| matches!(entry, Trace::Unicast { from: B, to: A, bytes, .. }
-                if bytes.as_slice() == [2, b'B']))
+            .filter(
+                |entry| matches!(entry, Trace::Unicast { from: B, to: A, bytes, .. }
+                if bytes.as_slice() == [2, b'B'])
+            )
             .count(),
         1,
     );

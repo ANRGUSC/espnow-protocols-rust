@@ -125,4 +125,58 @@ theorem send_provenance (s : State) (input : Input) (peer kind payload : Nat)
       exact .reject joinedOrRoot notParent configured
     | acceptEcho | acceptReject => exact finish_wire rfl rfl sent
 
+theorem configured_explore_joins (s : State) (peer : Node)
+    (configured : peer ∈ s.neighbors) (nonroot : s.id ≠ 65) (fresh : s.joined = false) :
+    step s (.receive peer [1, 0]) = join s (some peer) := by
+  simp [step, receive, reception, configured, nonroot, fresh, applyReception]
+
+theorem configured_explore_rejected (s : State) (peer : Node)
+    (configured : peer ∈ s.neighbors) (joinedOrRoot : s.joined = true ∨ s.id = 65)
+    (notParent : s.parent ≠ some peer) :
+    step s (.receive peer [1, 0]) = (s, [.send peer [3, s.id]]) := by
+  rcases joinedOrRoot with joined | root <;>
+    first
+    | simp [step, receive, reception, configured, joined, notParent, applyReception]
+    | simp [step, receive, reception, configured, root, notParent, applyReception]
+
+theorem join_emits_explore (s : State) (parent : Option Node) (peer : Node)
+    (configured : peer ∈ s.neighbors) (notParent : parent ≠ some peer) :
+    Action.send peer [1, 0] ∈ (join s parent).2 := by
+  simp only [join, List.mem_append]
+  exact Or.inl (List.mem_map.mpr ⟨peer, by simp [configured, notParent], rfl⟩)
+
+private theorem finish_completes_with_echo (s : State) (peer : Node)
+    (incomplete : s.complete = false) (complete : (finish s).1.complete = true)
+    (parent : (finish s).1.parent = some peer) : Action.send peer [2, s.id] ∈ (finish s).2 := by
+  rw [finish_parent] at parent
+  simp only [finish] at complete ⊢
+  split at complete
+  · rename_i ready
+    simp [ready, parent]
+  · simp [incomplete] at complete
+
+theorem completion_sends_echo (s : State) (input : Input) (peer : Node)
+    (incomplete : s.complete = false) (complete : (step s input).1.complete = true)
+    (parent : (step s input).1.parent = some peer) :
+    Action.send peer [2, s.id] ∈ (step s input).2 := by
+  have joined : ∀ selected, (join s selected).1.complete = true →
+      (join s selected).1.parent = some peer → Action.send peer [2, s.id] ∈ (join s selected).2 := by
+    intro selected done parent
+    simp only [join, List.mem_append]
+    exact Or.inr (finish_completes_with_echo _ peer incomplete done parent)
+  cases input with
+  | timer token =>
+    simp only [step, timer] at complete parent ⊢
+    split at complete
+    · rename_i starts
+      simp [starts, join_parent] at parent
+    · simp [incomplete] at complete
+  | receive sender bytes =>
+    simp only [step, receive] at complete parent ⊢
+    generalize h : reception _ _ _ _ _ _ _ = result at complete parent ⊢
+    cases result with
+    | ignore | reject => simp [applyReception, incomplete] at complete
+    | join => exact joined (some sender) complete parent
+    | acceptEcho | acceptReject => exact finish_completes_with_echo _ peer incomplete complete parent
+
 end Echo.Provenance

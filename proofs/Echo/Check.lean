@@ -1,5 +1,4 @@
-import Echo.Network
-import Echo.RustTrace
+import Echo.RustNetwork
 import Lean.Util.CollectAxioms
 
 open Lean Elab Command
@@ -12,6 +11,11 @@ run_cmd do
       `Echo.rust_parent_explore_ignored, `Echo.rust_replay_correct,
       `Echo.rust_replay_terminal_at_most_once, `Echo.rust_replay_joined_parent,
       `Echo.Trace.consumed_peer_never_pending, `Echo.Trace.trace_completed_is_silent,
+      `Echo.Provenance.first_join_provenance, `Echo.Provenance.send_provenance,
+      `Echo.Causal.parent_cause, `Echo.Execution.complete_iff, `Echo.Execution.reply_unique,
+      `Echo.rust_authentic_refines, `Echo.rust_log_valid, `Echo.rust_network_parent_acyclic,
+      `Echo.rust_network_joined_has_root, `Echo.rust_network_recorded_child,
+      `Echo.rust_network_root_completion_sound, `Echo.rust_network_delivery_completes,
       `Echo.Network.parent_acyclic, `Echo.Network.joined_has_root,
       `Echo.Network.recorded_child_sound, `Echo.Network.completed_parent_records_child,
       `Echo.Network.root_completion_sound, `Echo.Network.delivery_closed_completes_component,
