@@ -54,16 +54,19 @@ jobs:
         run: |
           lean Flooding/Spec.lean
           lean Flooding/Network.lean
-      - name: Re-extract Rust and check proofs
+      - name: Re-extract Rust
         env:
           PROTOCOL: ${{ matrix.protocol }}
-        run: bash scripts/verify-protocol "$PROTOCOL"
+        run: bash scripts/verify-protocol "$PROTOCOL" --extract-only
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: lean-generated-${{ matrix.protocol }}
           path: proofs/Flooding/Generated
           if-no-files-found: ignore
+      - name: Check Rust-linked proofs
+        working-directory: proofs
+        run: lake build Flooding
 
   result:
     name: Lean verification result
