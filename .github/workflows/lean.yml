@@ -68,6 +68,8 @@ jobs:
         working-directory: proofs
         run: |
           lake exe cache get
+          tar -xzf "$RUNNER_TEMP/espnow-aeneas/aeneas-linux-x86_64.tar.gz" --strip-components=2 \
+            -C .lake/packages/aeneas/backends/lean backends/lean/.lake/build
           lake build Flooding
       - name: Check that duplicate forwarding breaks the proof
         if: matrix.protocol == 'flooding'
