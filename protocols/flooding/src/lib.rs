@@ -8,6 +8,7 @@ pub use wire::MAX_VALUE_LEN;
 use wire::{handle_frame, HEADER};
 
 const START: u8 = 0;
+const _: () = assert!(wire::MAX_FRAME_LEN == HEADER + MAX_VALUE_LEN);
 
 /// The transition shared by publication and reception of one configuration.
 /// The boolean records whether the runtime should request one broadcast.

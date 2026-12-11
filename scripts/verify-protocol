@@ -33,4 +33,5 @@ if [[ ${2:-} == --extract-only ]]; then
     exit 0
 fi
 cd "$root/proofs"
+lake exe cache get
 lake build Flooding

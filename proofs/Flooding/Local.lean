@@ -55,7 +55,12 @@ private theorem modelFromLE (a b c d : U8) :
   omega
 
 attribute [local simp] Generated.wire.HEADER Generated.wire.UPDATE Generated.wire.MAX_FRAME_LEN
-attribute [local simp] Slice.index_usize UScalar.lt_equiv
+attribute [local simp] Slice.index_usize UScalar.lt_equiv UScalar.eq_equiv
+
+private theorem decodeShort (bytes : Slice U8) (short : bytes.val.length < 6) :
+    Generated.wire.decode bytes = .ok none := by
+  have shortLength : bytes.len < 6#usize := by simpa [Slice.length] using short
+  rw [Generated.wire.decode, Generated.wire.HEADER, if_pos shortLength]
 
 theorem rust_decode_correct (bytes : Slice U8) :
     (do let x ← Generated.wire.decode bytes; pure (x.map modelSnapshot)) =
@@ -63,25 +68,29 @@ theorem rust_decode_correct (bytes : Slice U8) :
   unfold modelBytes
   generalize h : bytes.val = raw
   rcases raw with _ | ⟨tag, _ | ⟨origin, _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, tail⟩⟩⟩⟩⟩⟩
-  all_goals try solve
-    | simp [Generated.wire.decode, Bind.bind, Pure.pure, Slice.length, h, Wire.decode]
-  have hmin : ¬ (tag :: origin :: a :: b :: c :: d :: tail).length < 6 := by simp
+  all_goals try
+    have short : bytes.val.length < 6 := by simp [h]
+    rw [decodeShort bytes short]
+    simp [Bind.bind, Pure.pure, Wire.decode]
+  have hmin : ¬ tail.length + 1 + 1 + 1 + 1 + 1 + 1 < 6 := by omega
+  have hprefix : 6 ≤ tail.length + 1 + 1 + 1 + 1 + 1 + 1 := by omega
   by_cases hlength : tail.length ≤ 32
-  · have hmax : ¬ 38 < (tag :: origin :: a :: b :: c :: d :: tail).length := by
-      simp
-      omega
-    by_cases htag : tag = 2#u8 <;>
-      by_cases hlo : origin.val < 65 <;>
-      by_cases hhi : 90 < origin.val <;>
-      simp_all [Generated.wire.decode, Bind.bind, Pure.pure, Slice.length, Wire.decode, Wire.Snapshot.Valid,
+  · have hmax : ¬ 38 < tail.length + 1 + 1 + 1 + 1 + 1 + 1 := by omega
+    have hmax' : ¬ 38 ≤ tail.length + 1 + 1 + 1 + 1 + 1 := by omega
+    have hlo' : origin.val < 65 ↔ ¬ 65 ≤ origin.val := by omega
+    have hhi' : 90 < origin.val ↔ ¬ origin.val ≤ 90 := by omega
+    by_cases htag : tag.val = 2 <;>
+      by_cases hlo : 65 ≤ origin.val <;>
+      by_cases hhi : origin.val ≤ 90 <;>
+      simp [Generated.wire.decode, Bind.bind, Pure.pure, Wire.decode, Wire.Snapshot.Valid,
         core.slice.index.Slice.index, core.slice.index.SliceIndexRangeFromUsizeSlice,
         core.slice.index.SliceIndexRangeFromUsizeSlice.index, modelSnapshot, modelBytes,
-        modelFromLE, Nat.not_lt]
-  · have hmax : 38 < (tag :: origin :: a :: b :: c :: d :: tail).length := by
-      simp
-      omega
-    simp [Generated.wire.decode, Bind.bind, Pure.pure, Slice.length, Wire.decode, Wire.Snapshot.Valid, h, hmin,
-      hmax, hlength]
+        modelFromLE, Slice.drop, lift, h, hmin, hprefix, hmax, hmax', hlength, htag,
+        hlo', hhi', hlo, hhi]
+  · have hmax : 38 < tail.length + 1 + 1 + 1 + 1 + 1 + 1 := by omega
+    have hmax' : 38 ≤ tail.length + 1 + 1 + 1 + 1 + 1 := by omega
+    simp [Generated.wire.decode, Bind.bind, Pure.pure, Wire.decode, Wire.Snapshot.Valid,
+      h, hmin, hmax, hmax', hlength]
 
 theorem rust_handle_frame_correct (current : Option U32) (bytes : Slice U8) :
     (do let x ← Generated.wire.handle_frame current bytes; pure (x.map modelAccepted)) =
@@ -97,8 +106,9 @@ theorem rust_handle_frame_correct (current : Option U32) (bytes : Slice U8) :
     | some snapshot =>
       have hs : Wire.decode (modelBytes bytes) = some (modelSnapshot snapshot) := by
         simpa [h, Bind.bind, Pure.pure] using hd.symm
-      simp [Generated.wire.handle_frame, h, Bind.bind, Pure.pure, rust_newer_correct, Wire.handle, hs,
-        modelSnapshot, modelAccepted]
+      by_cases newer : Wire.newer (current.map modelVersion) (modelVersion snapshot.version) <;>
+        simp [Generated.wire.handle_frame, h, Bind.bind, Pure.pure, rust_newer_correct, Wire.handle,
+          hs, modelSnapshot, modelAccepted, newer]
   | vis effect continuation => simp only [h, Bind.bind, bind_vis, vis_not_ok] at hd
   | div => simp only [h, Bind.bind, bind_div, div_not_ok] at hd
 

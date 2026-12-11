@@ -1,7 +1,7 @@
 pub const UPDATE: u8 = 2;
 pub const HEADER: usize = 6;
 pub const MAX_VALUE_LEN: usize = 32;
-const MAX_FRAME_LEN: usize = HEADER + MAX_VALUE_LEN;
+pub const MAX_FRAME_LEN: usize = 38;
 
 pub struct Snapshot<'a> {
     pub origin: u8,
