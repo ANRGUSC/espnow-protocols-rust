@@ -29,3 +29,24 @@ ORW, and 6P frames have explicit wire layouts in the ports.
 - [PyWiSim integration](https://github.com/ANRGUSC/PyWiSim/pull/2)
 - [C integration](https://github.com/ANRGUSC/espnow-protocols/pull/1)
 - [Successful C host replay and ESP32-C3 build matrix](https://github.com/ANRGUSC/espnow-protocols/actions/runs/48752808948)
+- [Pinned verification matrix](verification-matrix.json)
+- [Integration job and step receipts](integration-receipts.json)
+- [Local monotonic timing receipts](local-proof-timing.jsonl)
+- [Technical report](../../tech-report/espnow-verification.pdf)
+
+For a cross-language spot check, run these commands from the respective repositories on Linux.
+
+```sh
+# PyWiSim
+python3 -B -m examples.cohort.replay bcp-collection
+
+# espnow-protocols
+python3 host_sim/cohort_check.py --only bcp-collection --output /tmp/bcp-cohort
+
+# espnow-protocols-rust
+cargo test --locked -p bcp-collection
+cargo run --locked -p espnow-sim -- bcp-collection
+bash scripts/verify-protocol bcp-collection
+python3 scripts/build_protocol_site.py --output target/rosetta-pages/espnow-protocols-rust
+python3 scripts/check_protocol_site.py target/rosetta-pages/espnow-protocols-rust
+```

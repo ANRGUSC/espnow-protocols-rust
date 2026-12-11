@@ -1,21 +1,36 @@
 {
-  "revision": "f71ae58c7d07d6b18ad2ed69c342d631af4251ba",
+  "revision": "461fbacdddc56ba3fe439d259dd3f2ce12abbb55",
   "lean": {
-    "run": 48718164187,
+    "run": 48757943865,
     "result": "success",
     "jobs": {
-      "hello": 149757768293,
-      "flooding": 149757768655,
-      "echo": 149757768288,
-      "aodv": 149757768305,
-      "leader-election": 149757768484,
-      "consensus": 149757768294,
-      "two-phase-commit": 149757768336
+      "aodv": 149890194533,
+      "bcp-collection": 149890194513,
+      "beacon-etx": 149890194605,
+      "coap-confirmable": 149890194644,
+      "consensus": 149890194550,
+      "ctp-collection": 149890194603,
+      "distributed-snapshot": 149890194500,
+      "echo": 149890194590,
+      "flooding": 149890194602,
+      "ftsp-sync": 149890194495,
+      "g-counter": 149890194709,
+      "hello": 149890194456,
+      "leader-election": 149890194544,
+      "orw-forwarding": 149890194629,
+      "paged-dissemination": 149890194751,
+      "push-sum": 149890194623,
+      "sixp-schedule": 149890194913,
+      "spray-and-wait": 149890194667,
+      "stabilizing-ring": 149890194639,
+      "tag-aggregation": 149890194679,
+      "trickle": 149890194596,
+      "two-phase-commit": 149890194677
     }
   },
   "host": {
-    "run": 48718164300,
-    "job": 149757731198,
+    "run": 48757942419,
+    "job": 149890111662,
     "result": "success",
     "command": "cargo test --locked --workspace"
   }
