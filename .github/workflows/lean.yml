@@ -106,6 +106,33 @@ jobs:
           fi
           grep -F 'Rust version gate differs from the Lean specification' "$RUNNER_TEMP/duplicate-control.log"
 
+      - name: Check that a duplicate parent explore breaks the Echo proof if it elicits a reply
+        if: matrix.protocol == 'echo'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          source = Path('protocols/echo/src/core.rs')
+          original = source.read_text()
+          rule = 'if from_parent {\n            return Reception::Ignore;'
+          if original.count(rule) != 1:
+              raise SystemExit('Could not locate the duplicate-parent receive rule')
+          source.write_text(original.replace(rule, rule.replace('Ignore', 'Reject')))
+          PY
+          if cargo test --locked -p espnow-sim echo_duplicate_parent_explore_does_not_finish_before_the_child > "$RUNNER_TEMP/echo-test-control.log" 2>&1; then
+            echo 'The duplicate-parent mutant unexpectedly passed the simulator regression' >&2
+            exit 1
+          fi
+          grep -F 'test echo_duplicate_parent_explore_does_not_finish_before_the_child ... FAILED' "$RUNNER_TEMP/echo-test-control.log"
+          bash scripts/verify-protocol echo --extract-only
+          if (cd proofs && lake build Echo) > "$RUNNER_TEMP/echo-proof-control.log" 2>&1; then
+            echo 'The duplicate-parent mutant unexpectedly passed the Lean proof' >&2
+            exit 1
+          fi
+          grep -F 'Rust Echo reception differs from the Lean specification' "$RUNNER_TEMP/echo-proof-control.log"
+
   result:
     name: Lean verification result
     if: always()

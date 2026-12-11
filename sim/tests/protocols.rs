@@ -161,6 +161,84 @@ fn echo_builds_one_tree_in_a_triangle_with_duplicate_messages() {
 }
 
 #[test]
+fn echo_duplicate_parent_explore_does_not_finish_before_the_child() {
+    let mut sim = Simulator::new(1);
+    sim.add_node(A, Echo::new(A, [B].into_iter().collect()));
+    sim.add_node(B, Echo::new(B, [A, C].into_iter().collect()));
+    sim.add_node(C, Echo::new(C, [B].into_iter().collect()));
+    sim.set_link(
+        A,
+        B,
+        Some(Link {
+            delay_ms: 5,
+            duplicate_per_mille: 1000,
+            ..Link::default()
+        }),
+    );
+    sim.set_link(B, A, Some(Link::default()));
+    connect(
+        &mut sim,
+        B,
+        C,
+        Link {
+            delay_ms: 20,
+            ..Link::default()
+        },
+    );
+
+    sim.run_until(1510);
+    let relay = sim.node(B).unwrap();
+    assert_eq!(relay.parent(), Some(A));
+    assert!(!relay.is_complete());
+    assert!(!sim.node(A).unwrap().is_complete());
+    assert!(!sim
+        .trace()
+        .iter()
+        .any(|entry| matches!(entry, Trace::Unicast { from: B, to: A, .. })));
+
+    sim.run_until(1600);
+    let root = sim.node(A).unwrap();
+    assert!(root.is_complete());
+    assert_eq!(root.children().iter().collect::<Vec<_>>(), [B]);
+    assert_eq!(sim.node(B).unwrap().children().iter().collect::<Vec<_>>(), [C]);
+}
+
+#[test]
+fn echo_finite_schedule_can_lose_the_only_reply() {
+    let mut sim = Simulator::new(2);
+    sim.add_node(A, Echo::new(A, [B].into_iter().collect()));
+    sim.add_node(B, Echo::new(B, [A].into_iter().collect()));
+    sim.set_link(
+        A,
+        B,
+        Some(Link {
+            duplicate_per_mille: 1000,
+            ..Link::default()
+        }),
+    );
+    sim.set_link(
+        B,
+        A,
+        Some(Link {
+            loss_per_mille: 1000,
+            ..Link::default()
+        }),
+    );
+
+    sim.run_until(10_000);
+    assert!(sim.node(B).unwrap().is_complete());
+    assert!(!sim.node(A).unwrap().is_complete());
+    assert_eq!(
+        sim.trace()
+            .iter()
+            .filter(|entry| matches!(entry, Trace::Unicast { from: B, to: A, bytes, .. }
+                if bytes.as_slice() == [2, b'B']))
+            .count(),
+        1,
+    );
+}
+
+#[test]
 fn aodv_discovers_a_route_along_the_line() {
     let mut sim = Simulator::new(1);
     let ids = [A, B, C, D, E];

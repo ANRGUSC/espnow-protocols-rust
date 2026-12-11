@@ -19,6 +19,7 @@ The simulator is checked into this repository in [`sim/`](sim/). Install Rust 1.
 
 ```sh
 cargo run --locked -p espnow-sim -- flooding
+cargo run --locked -p espnow-sim -- echo
 cargo run --locked -p espnow-sim -- aodv
 cargo test --locked --workspace
 ```
