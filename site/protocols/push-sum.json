@@ -1,0 +1,200 @@
+{
+  "slug": "push-sum",
+  "title": "Integer Push-Sum",
+  "question": "Where do the sum and weight go when a gossip transfer is lost?",
+  "rule": "A sender keeps the remainder of each integer split, transfers its floor-half share, and accepts an identified peer share once.",
+  "proof": "PushSum",
+  "default": "mass",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/push-sum/src/transition.rs",
+      "symbol": "split"
+    },
+    {
+      "label": "ESP-NOW and simulator event wrapper",
+      "path": "protocols/push-sum/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "pseudocode": "choose an admitted destination\nsplit each coordinate into floor-half and its remainder\nkeep the remainder; tag the emitted share with a new identity\naccept and merge each admitted share once\naccount for held plus outstanding units separately",
+  "tests": [
+    {
+      "label": "Pinned odd-split and loss fixtures",
+      "path": "protocols/push-sum/tests/replay.rs",
+      "symbol": "pinned_push_sum_fixtures"
+    },
+    {
+      "label": "Wire duplicate merge",
+      "path": "protocols/push-sum/tests/runtime.rs",
+      "symbol": "duplicate_wire_share_changes_the_receiver_only_once"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 150,
+      "y": 140
+    },
+    {
+      "id": "B",
+      "x": 490,
+      "y": 140
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "delivery-and-loss",
+      "title": "An odd split, a duplicate and one lost transfer",
+      "steps": [
+        {
+          "event": "Initial mass totals 501 and 514",
+          "caption": "A holds (401, 257) and B holds (100, 257), in integer sum and weight units.",
+          "states": {
+            "A": "401 / 257",
+            "B": "100 / 257"
+          }
+        },
+        {
+          "event": "A sends (200, 128)",
+          "caption": "A retains (201, 129). The emitted share is pending and already deducted from A.",
+          "states": {
+            "A": "201 / 129",
+            "B": "100 / 257"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B merges the share once",
+          "caption": "B receives and merges the authentic A transfer. A duplicate does not add a second share.",
+          "states": {
+            "A": "201 / 129",
+            "B": "300 / 385"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B's transfer is lost",
+          "caption": "B retains (150, 193). The missing (150, 192) stays outstanding in the accounting. Held plus outstanding is still (501, 514).",
+          "states": {
+            "A": "201 / 129",
+            "B": "150 / 193"
+          },
+          "active": [
+            "B",
+            "A"
+          ],
+          "kind": "drop"
+        }
+      ]
+    },
+    {
+      "id": "capacity",
+      "title": "Unit weight and accumulation bound",
+      "steps": [
+        {
+          "event": "A has only one weight unit",
+          "caption": "The floor-half weight would be zero, so A emits no transfer.",
+          "states": {
+            "A": "4 / 1",
+            "B": "Max sum / 1"
+          }
+        },
+        {
+          "event": "B rejects overflowing input",
+          "caption": "Adding a positive supplied sum to B's maximum sum would overflow the declared mass bound.",
+          "states": {
+            "A": "4 / 1",
+            "B": "Max sum / 1"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "mass",
+      "title": "Total mass includes pending shares",
+      "theorem": "PushSum.rust_history_conserves",
+      "statement": "For every finite modeled trace, held plus outstanding stays constant separately for sum and weight units.",
+      "scope": "Fresh network ledger history",
+      "property": "Conservation",
+      "quantifies": "Every finite trace of extracted pushes, authentic unique receipts and no-receipt events.",
+      "assumptions": [
+        "Transfer identity is stable within the run. A receipt consumes a single matching prior share.",
+        "Undelivered shares remain in the pending ledger, even after loss."
+      ],
+      "unit": "One mass coordinate measured in integer units.",
+      "boundary": "The projection assumes authentic matching and duplicate handling. Conservation alone gives no convergence or averaging error bound.",
+      "witness": "The ledger retains B's lost (150, 192) share while cumulative totals remain (501, 514).",
+      "source": {
+        "path": "proofs/PushSum/Network.lean",
+        "symbol": "Ledger.total"
+      }
+    },
+    {
+      "id": "split",
+      "title": "An odd split keeps the exact remainder",
+      "theorem": "PushSum.rust_split_correct",
+      "statement": "The extracted split sends floor-half of each coordinate and keeps the original minus that share.",
+      "scope": "Single node",
+      "property": "Refinement",
+      "quantifies": "Every u32 input coordinate.",
+      "assumptions": [
+        "Apply the split to sum and weight separately. The wrapper checks transfer eligibility."
+      ],
+      "unit": "The retained and emitted integer pair.",
+      "boundary": "Rounding affects individual estimates even though the two shares sum to the input.",
+      "witness": "A's 401 sum units split into 201 retained and 200 emitted.",
+      "source": {
+        "path": "protocols/push-sum/src/transition.rs",
+        "symbol": "split"
+      }
+    },
+    {
+      "id": "loss",
+      "title": "Held mass alone can fall",
+      "theorem": "PushSum.loss_changes_node_held_mass",
+      "statement": "The model has a trace in which a push moves 200 of 401 units to the outstanding ledger and only 201 units remain held.",
+      "scope": "Finite network ledger",
+      "property": "Boundary witness",
+      "quantifies": "The specified projected trace.",
+      "assumptions": [
+        "The share is still pending."
+      ],
+      "unit": "Node-held mass and outstanding mass.",
+      "boundary": "The model does not require the pending share to arrive.",
+      "witness": "Compare the send step with the final lost-share step.",
+      "source": {
+        "path": "proofs/PushSum/Network.lean",
+        "symbol": "Ledger.total"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim implementation",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/push_sum.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/16_push_sum"
+    }
+  ]
+}

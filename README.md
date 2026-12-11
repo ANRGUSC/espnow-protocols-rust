@@ -2,7 +2,7 @@
 
 A Rust sibling to [ANRGUSC/espnow-protocols](https://github.com/ANRGUSC/espnow-protocols). The protocol libraries and shared API are `no_std` Rust. The ESP32-C3 firmware uses the C `wisim` adapter for ESP-NOW setup, packet I/O, callbacks, timers, and dispatch.
 
-[Browse Protocol Rosetta](https://anrgusc.github.io/espnow-protocols-rust/) to step through all seven protocols and trace each featured guarantee from its assumptions to the Rust implementation, Lean statement, and CI evidence.
+[Browse Protocol Rosetta](https://anrgusc.github.io/espnow-protocols-rust/) to step through all 22 demos and follow featured guarantees from their assumptions to the Rust implementation, Lean statement, and CI evidence. The [technical report](tech-report/espnow-verification.pdf) documents both cohorts, the verification method, and the measured results.
 
 ## Verify the Rust protocols with Lean
 

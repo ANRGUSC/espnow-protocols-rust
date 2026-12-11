@@ -1,0 +1,232 @@
+{
+  "slug": "paged-dissemination",
+  "title": "Deluge-style object transfer",
+  "question": "What must be present when a receiver stages a versioned object?",
+  "rule": "A known publisher advertises a manifest. Receivers request missing chunks and stage the object once every page passes its CRC.",
+  "proof": "PagedDissemination",
+  "default": "complete-object",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/paged-dissemination/src/transition.rs",
+      "symbol": "page_ready"
+    },
+    {
+      "label": "ESP-NOW and simulator event wrapper",
+      "path": "protocols/paged-dissemination/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "pseudocode": "on newer manifest: reset per-page staging slots\non timer: request missing chunks of earliest incomplete page\non matching chunk: fill its empty slot\non full page: accept only if manifest CRC matches\nwhen all required pages validate: report staged version",
+  "tests": [
+    {
+      "label": "Pinned selective-repair and corruption fixtures",
+      "path": "protocols/paged-dissemination/tests/replay.rs",
+      "symbol": "pinned_object_transfer_fixtures"
+    },
+    {
+      "label": "Complete two-page wire exchange",
+      "path": "protocols/paged-dissemination/tests/runtime.rs",
+      "symbol": "firmware_actions_encode_a_complete_two_page_exchange"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 150,
+      "y": 140
+    },
+    {
+      "id": "B",
+      "x": 490,
+      "y": 140
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "selective-repair",
+      "title": "Selective repair stages both pages",
+      "steps": [
+        {
+          "event": "A announces version 2",
+          "caption": "The pinned fixture uses two pages. Page 0 has two bytes and page 1 has one. Each page has its own manifest CRC.",
+          "states": {
+            "A": "v2 published",
+            "B": "Awaiting manifest"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B requests page 0",
+          "caption": "After accepting the manifest, the timer requests both missing slots of the oldest incomplete page.",
+          "states": {
+            "A": "v2 published",
+            "B": "P0 missing 0,1"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "B receives chunk 1 twice",
+          "caption": "The first delivery fills slot 1. The duplicate retains the same bytes and fills no new slot.",
+          "states": {
+            "A": "v2 published",
+            "B": "P0 missing 0"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "Selective repair validates page 0",
+          "caption": "The receiver requests slot 0. On delivery, the complete page passes the manifest CRC.",
+          "states": {
+            "A": "v2 published",
+            "B": "P0 validated"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "Page 1 completes the object",
+          "caption": "The final required byte is delivered and page 1 validates. B stages version 2 in RAM.",
+          "states": {
+            "A": "v2 published",
+            "B": "v2 staged"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corruption-and-loss",
+      "title": "Old version, corrupt page, missing final byte",
+      "steps": [
+        {
+          "event": "A advertises a newer manifest",
+          "caption": "The v2 manifest replaces the older staging attempt. A v1 chunk cannot fill any v2 slot.",
+          "states": {
+            "A": "v2 published",
+            "B": "v2 selected"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "Complete page fails CRC",
+          "caption": "A corrupted byte and its matching-version companion fill page 0. The CRC check rejects and clears that page.",
+          "states": {
+            "A": "v2 published",
+            "B": "P0 rejected"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "Repair succeeds but final byte is lost",
+          "caption": "Page 0 later validates. Page 1 remains incomplete, so B has no staged result.",
+          "states": {
+            "A": "v2 published",
+            "B": "P1 missing"
+          },
+          "active": [
+            "A",
+            "B"
+          ],
+          "kind": "drop"
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "complete-object",
+      "title": "Staged completion covers the manifest",
+      "theorem": "PagedDissemination.rust_staged_certificate_covers_manifest",
+      "statement": "A staged projected certificate accounts for every required page of one manifest; each recorded validation has all required chunks and the expected CRC.",
+      "scope": "Receiver and manifest history",
+      "property": "Safety",
+      "quantifies": "Every staged certificate and every required page receipt.",
+      "assumptions": [
+        "The wrapper associates each certificate slot with its distinct page of the retained, trusted manifest.",
+        "Both the extracted staging guard and each extracted page guard returned true."
+      ],
+      "unit": "Logical staged event and page-validation evidence.",
+      "boundary": "The certificate theorem assumes the wrapper projection. CRC equality detects covered accidental corruption under the checksum assumption. Storage durability and boot authenticity need separate guarantees.",
+      "witness": "The selective-repair path stages two pages. Omitting the last byte leaves the second page incomplete.",
+      "source": {
+        "path": "protocols/paged-dissemination/src/transition.rs",
+        "symbol": "all_pages_ready"
+      }
+    },
+    {
+      "id": "page-validation",
+      "title": "Exact page-validation gate",
+      "theorem": "PagedDissemination.rust_page_ready_correct",
+      "statement": "The extracted page gate returns true exactly for a complete chunk mask of a supported length and matching CRCs.",
+      "scope": "Single receiver transition",
+      "property": "Refinement",
+      "quantifies": "Every u8 chunk mask and length, and every supplied u16 CRC pair.",
+      "assumptions": [
+        "The caller has supplied the computed and expected CRC values."
+      ],
+      "unit": "Boolean page gate.",
+      "boundary": "CRC computation, packet decoding, sender authentication and radio service are separate from this comparison.",
+      "witness": "A complete page containing a corrupt byte is rejected and cleared in the fixture.",
+      "source": {
+        "path": "protocols/paged-dissemination/src/transition.rs",
+        "symbol": "page_ready"
+      }
+    },
+    {
+      "id": "missing-page",
+      "title": "Missing page prevents certificate staging",
+      "theorem": "PagedDissemination.missing_page_cannot_stage",
+      "statement": "A concrete two-page manifest certificate with one validated receipt cannot be staged.",
+      "scope": "Certificate model",
+      "property": "Boundary witness",
+      "quantifies": "The stated model execution with one certificate receipt.",
+      "assumptions": [
+        "Manifest declares two required pages."
+      ],
+      "unit": "Staging predicate.",
+      "boundary": "The witness neither assumes nor guarantees later delivery.",
+      "witness": "The fault branch finishes with page 1 missing.",
+      "source": {
+        "path": "proofs/PagedDissemination/Network.lean",
+        "symbol": "staged"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim implementation",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/paged_dissemination.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/12_paged_dissemination"
+    }
+  ]
+}

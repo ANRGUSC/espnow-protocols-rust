@@ -1,0 +1,226 @@
+{
+  "slug": "g-counter",
+  "title": "G-counter anti-entropy",
+  "proof": "GCounter",
+  "question": "Do replicas agree once the final component values arrive?",
+  "rule": "Increment only the local component and periodically merge received vectors by componentwise maximum.",
+  "example": "protocols/g-counter",
+  "default": "replica-convergence",
+  "pseudocode": "Record each local increment in its replica's component.\nOn a matching summary, take the maximum separately for each component.\nOn a periodic timer, broadcast the vector. Query the sum of its components.",
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/g-counter/src/transition.rs",
+      "symbol": "merge_word"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/GCounter/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/GCounter/Spec.lean"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/g-counter/src/lib.rs",
+      "symbol": "receive"
+    }
+  ],
+  "implementation": {
+    "model": "The proof replays one component independently and composes the convergence condition across replicas.",
+    "rust": "The extracted merge implements the component maximum. The wrapper owns roster validation, periodic service and the vector of components.",
+    "hardware": "The Rust and C compact wire frames agree. Delivery, identity durability and recovery across reboots are separate obligations."
+  },
+  "traceLabel": "Selected events from the pinned conformance fixtures and the labeled Lean model boundary witness.",
+  "traceSource": {
+    "label": "Pinned fixture corpus",
+    "path": "fixtures/cohort/g-counter.json"
+  },
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim implementation",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/g_counter.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/10_g_counter"
+    }
+  ],
+  "tests": [
+    {
+      "label": "Pinned host fixture replay",
+      "path": "protocols/g-counter/tests/conformance.rs",
+      "symbol": "pinned_pywi_sim_fixtures"
+    },
+    {
+      "label": "Runtime wrapper host check",
+      "path": "protocols/g-counter/tests/conformance.rs",
+      "symbol": "wrapper_merges_a_live_periodic_summary"
+    },
+    {
+      "label": "C-compatible full-capacity wire check",
+      "path": "protocols/g-counter/tests/conformance.rs",
+      "symbol": "c_compatible_wire_at_full_capacity"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 175,
+      "y": 140
+    },
+    {
+      "id": "B",
+      "x": 465,
+      "y": 140
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "partition-and-heal",
+      "title": "Partition, independent increments and recovery",
+      "steps": [
+        {
+          "event": "A and B increment independently",
+          "caption": "A records two increments. B records three. Their first periodic summaries do not cross the partition.",
+          "states": {
+            "A": "[2,0]",
+            "B": "[0,3]"
+          }
+        },
+        {
+          "event": "A increments again",
+          "caption": "A advances its own component from two to three before the link recovers.",
+          "states": {
+            "A": "[3,0]",
+            "B": "[0,3]"
+          }
+        },
+        {
+          "event": "A → B · latest summary",
+          "caption": "B installs A's final component using componentwise maximum.",
+          "states": {
+            "A": "[3,0]",
+            "B": "[3,3]"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B → A · latest summary",
+          "caption": "A installs B's final component. Both queries now return six.",
+          "states": {
+            "A": "[3,3] · sum 6",
+            "B": "[3,3] · sum 6"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "A → B · stale summary",
+          "caption": "A delayed vector [2,0] changes no component at B.",
+          "states": {
+            "A": "[3,3] · sum 6",
+            "B": "[3,3] · sum 6"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "isolated",
+      "title": "Model witness · Partition never heals",
+      "steps": [
+        {
+          "event": "A and B increment independently",
+          "caption": "The two replicas know only their own updates.",
+          "states": {
+            "A": "[1,0] · sum 1",
+            "B": "[0,2] · sum 2"
+          }
+        },
+        {
+          "event": "A → B · summary lost",
+          "caption": "With no delivered component evidence, visible totals may remain different.",
+          "states": {
+            "A": "[1,0] · sum 1",
+            "B": "[0,2] · sum 2"
+          },
+          "active": [
+            "A",
+            "B"
+          ],
+          "kind": "drop"
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "replica-convergence",
+      "title": "Agreement after final component coverage",
+      "theorem": "GCounter.rust_replicas_agree_after_final_delivery",
+      "statement": "For a given component, each replica ends with the designated final value once its Rust-linked receive history covers that value.",
+      "scope": "Network",
+      "property": "Conditional progress",
+      "quantifies": "Every finite replica population, designated final u32 word and finite word sequence at each replica.",
+      "assumptions": [
+        "The initial component and every input at each replica are bounded by the designated final value.",
+        "Each replica starts with the final value or receives it in its history."
+      ],
+      "unit": "Equality of each final component with the designated value.",
+      "boundary": "The result composes pointwise. Eventual propagation, authentication and stable storage are additional runtime assumptions.",
+      "witness": "Independent increments converge after both final values propagate; stale summaries leave them unchanged.",
+      "source": {
+        "path": "proofs/GCounter/Network.lean",
+        "symbol": "replay"
+      }
+    },
+    {
+      "id": "exact-component-merge",
+      "title": "Merge takes the larger component",
+      "theorem": "GCounter.rust_merge_word_correct",
+      "statement": "The extracted function selects the offered word exactly when it exceeds the current word; its value is the maximum of the two.",
+      "scope": "Local",
+      "property": "Safety",
+      "quantifies": "Every current and offered u32 component.",
+      "assumptions": [
+        "Both words represent the same replica component of the configured group."
+      ],
+      "unit": "The selected register value.",
+      "boundary": "The wrapper owns the replica roster, vector validation and the local increment path.",
+      "witness": "A delayed 2 cannot replace a previously accepted 3."
+    },
+    {
+      "id": "partition-witness",
+      "title": "Isolation can preserve disagreement",
+      "theorem": "GCounter.isolated_replicas_can_differ",
+      "statement": "Two modeled replicas with different seeds and no deliveries can end with different values.",
+      "scope": "Network",
+      "property": "Boundary witness",
+      "quantifies": "The two empty-delivery histories at different initial component values.",
+      "assumptions": [
+        "No relevant summary delivery occurs in either history."
+      ],
+      "unit": "Final component values.",
+      "boundary": "This is a concrete finite model witness. It does not assume future repair.",
+      "witness": "A permanent partition can prevent the coverage used in the convergence theorem."
+    }
+  ]
+}

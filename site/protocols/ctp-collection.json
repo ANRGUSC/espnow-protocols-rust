@@ -1,0 +1,42 @@
+{
+  "slug":"ctp-collection", "title":"CTP-style collection", "proof":"CtpCollection",
+  "question":"When do lower-rank routes prevent a cycle, and what happens when cached ranks are stale?",
+  "rule":"Route toward the sink using fresh additive costs, retain a viable incumbent within the hysteresis margin, and repair when the data-path gradient is inconsistent.",
+  "default":"fixed-snapshot",
+  "upstream":[
+    {"label":"Python example", "url":"https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/ctp_collection.py"},
+    {"label":"ESP-NOW C example", "url":"https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/13_ctp_collection"}
+  ],
+  "pseudocode":"eligible rank = fresh neighbor rank + acknowledged-link proxy\nselect the lowest eligible rank with incumbent hysteresis\non data receive: compare sender rank to current local rank\n    if strictly lower: forward or deliver\n    otherwise: drop, invalidate the cached sender route, advertise repair",
+  "entry":[
+    {"label":"Production Rust rank guard", "path":"protocols/ctp-collection/src/rank_guard.rs", "symbol":"decreasing"},
+    {"label":"Aeneas extraction entry point", "path":"proofs/CtpCollection/extract.rs"},
+    {"label":"Pinned conformance fixture", "path":"fixtures/cohort/ctp-collection.json"},
+    {"label":"Lean path model", "path":"proofs/CtpCollection/Spec.lean", "symbol":"Path"},
+    {"label":"Rust data-path wrapper", "path":"protocols/ctp-collection/src/lib.rs", "symbol":"receive_data"}
+  ],
+  "tests":[
+    {"label":"Pinned traces for stale cycles, repair and hysteresis threshold", "path":"protocols/ctp-collection/tests/replay.rs", "symbol":"replays_gradient_repair_and_hysteresis_cases"},
+    {"label":"Strict equal-rank negative control", "path":"protocols/ctp-collection/tests/replay.rs", "symbol":"equal_rank_is_inconsistent_and_requires_repair"}
+  ],
+  "nodes":[{"id":"A","x":110,"y":138},{"id":"B","x":320,"y":138},{"id":"D","x":530,"y":138}],
+  "edges":[["A","B"],["B","D"]],
+  "scenarios":[
+    {"id":"stale-cycle-and-repair","title":"Stale cached route triggers repair", "steps":[
+      {"event":"Sink advertisements establish a gradient", "caption":"D publishes rank zero. B takes rank 100, and A selects B at rank 200. These ranks are in hundredths of the link-cost proxy.","active":["D","B"],"states":{"A":"200 via B","B":"100 via D","D":"Sink · 0"}},
+      {"event":"B’s sink advertisement expires", "caption":"B selects A from A's cached rank 200 and moves to rank 300. A still has B's old rank 100, so both devices now select each other.","states":{"A":"200 via B","B":"300 via A","D":"Sink · 0"}},
+      {"event":"B rejects A’s data at rank 200", "caption":"B is at rank 300. Acceptance would require a lower receiver rank. B drops the item, invalidates A's advertisement, and requests a repair broadcast.","active":["A","B"],"states":{"A":"200 via B","B":"No route","D":"Sink · 0"}},
+      {"event":"Renewed sink updates restore the route", "caption":"D advertises zero again, B publishes its refreshed rank 100, and A installs B at rank 200.","active":["D","B"],"states":{"A":"200 via B","B":"100 via D","D":"Sink · 0"}},
+      {"event":"A’s second item reaches D through B", "caption":"The fixture relays the second item through B to the sink. A duplicate delivery to B does not produce a second forward.","active":["B","D"],"states":{"A":"Second item sent","B":"Forwarded once","D":"Item delivered"}}
+    ]},
+    {"id":"unknown-link","title":"An advertisement without link evidence", "steps":[
+      {"event":"A receives a zero-rank sink advertisement", "caption":"The advertisement alone supplies no fresh bidirectional link estimate. A has no eligible parent.","states":{"A":"No parent","B":"No link evidence","D":"Sink · 0"}},
+      {"event":"A injects an item", "caption":"A reports a no-route drop. No data-send request occurs without an installed parent.","states":{"A":"No-route drop","B":"No link evidence","D":"No delivery"}}
+    ]}
+  ],
+  "claims":[
+    {"id":"fixed-snapshot","title":"Strictly decreasing snapshot paths cannot cycle","theorem":"CtpCollection.rust_fixed_snapshot_has_no_cycle","statement":"A nonempty path of hops admitted by the Rust rank guard in one common snapshot cannot return to its start.","scope":"Network","property":"Safety","quantifies":"Every assignment of 16-bit ranks and every node in a fixed snapshot.","assumptions":["Every hop passes the extracted guard using the same rank assignment for both endpoints."],"unit":"A modeled nonempty admitted path.","boundary":"Cached advertisements can refer to different times and may create transient installed cycles. The theorem needs contemporaneous ranks.","witness":"The path at ranks 200→100→0 decreases twice and cannot return to rank 200.","source":{"path":"proofs/CtpCollection/RustNetwork.lean","symbol":"RustPath"}},
+    {"id":"strict-rank-guard","title":"Data requires a strictly lower receiver rank","theorem":"CtpCollection.rust_decreasing_correct","statement":"The extracted Rust guard accepts precisely when receiver rank is below sender rank and sender rank is at most 60,000.","scope":"Local","property":"Safety","quantifies":"Every pair of unsigned 16-bit ranks.","assumptions":["The wrapper supplies ranks with the documented hundredths unit."],"unit":"The Boolean data-path guard.","boundary":"Parsing, parent eligibility and emission of the repair broadcast take place in the wrapper.","witness":"Rank 101→100 passes; rank 100→100 rejects and triggers the repair path when the enclosing receive is valid.","source":{"path":"protocols/ctp-collection/src/rank_guard.rs","symbol":"decreasing"}},
+    {"id":"stale-cycle-witness","title":"Stale cached ranks can hide an inconsistent hop","theorem":"CtpCollection.stale_snapshot_requires_repair","statement":"Two local cached views can each show decreasing ranks even when an actual data delivery sees a nondecreasing gradient.","scope":"Network model","property":"Counterexample","quantifies":"The three concrete rank comparisons in the declaration.","assumptions":["A caches B at 100. B grows to 300 while consulting A at 200."],"unit":"Two accepted cached comparisons and one rejected actual data-path comparison.","boundary":"Delivery of a renewed sink advertisement is required in the demonstrated recovery. General repair progress remains open.","witness":"A sends carrying 200 to B at actual rank 300, so B rejects the frame and advertises repair.","source":{"path":"protocols/ctp-collection/src/lib.rs","symbol":"receive_data"}}
+  ]
+}

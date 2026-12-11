@@ -4,7 +4,9 @@
 import argparse
 from collections import Counter
 from html.parser import HTMLParser
+import json
 from pathlib import Path, PurePosixPath
+import re
 from urllib.parse import unquote, urljoin, urlsplit
 
 
@@ -39,7 +41,7 @@ class Document(HTMLParser):
                     self.links.append((line, value))
 
 
-def check_site(output: Path) -> list[str]:
+def check_site(output: Path, revision: str | None = None) -> list[str]:
     expected_pages = {"index.html"}
     expected_pages.update(
         f"protocols/{manifest.parent.name}/index.html"
@@ -51,6 +53,15 @@ def check_site(output: Path) -> list[str]:
     }
     errors = [f"Missing page {name}" for name in sorted(expected_pages - documents.keys())]
     errors.extend(f"Unexpected page {name}" for name in sorted(documents.keys() - expected_pages))
+    try:
+        record = json.loads((output / "revision.json").read_text(encoding="utf-8"))
+        if not re.fullmatch(r"[0-9a-f]{40}", record["revision"]) or (revision and record["revision"] != revision):
+            errors.append("revision.json does not identify the expected source revision")
+        routes = {f"protocols/{slug}/index.html" for slug in record["protocols"]}
+        if routes != expected_pages - {"index.html"} or len(routes) != len(record["protocols"]):
+            errors.append("revision.json does not list exactly the generated protocols")
+    except (OSError, ValueError, KeyError, TypeError) as failure:
+        errors.append(f"Invalid revision.json {failure}")
 
     for page, document in documents.items():
         errors.extend(f"{page} {message}" for message in document.errors)
@@ -91,8 +102,9 @@ def check_site(output: Path) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="directory containing the generated index.html")
+    parser.add_argument("--revision", help="expected Git revision in the public deployment marker")
     args = parser.parse_args()
-    errors = check_site(args.output)
+    errors = check_site(args.output, args.revision)
     if errors:
         parser.exit(1, "\n".join(errors) + "\n")
     print(f"Validated routes, assets and internal anchors under {PROJECT_PREFIX}")

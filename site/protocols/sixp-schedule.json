@@ -1,0 +1,240 @@
+{
+  "slug": "sixp-schedule",
+  "proof": "SixpSchedule",
+  "title": "6P-style schedule negotiation",
+  "question": "Can both nodes install complementary cells when a confirmation can be lost?",
+  "rule": "A pair negotiates one cell by exchanging an ADD, an offer, and a matching confirmation.",
+  "implementation": {
+    "model": "The model relates the two cell coordinates at completion and permits a one-sided state.",
+    "rust": "The codec checks five-byte demo frames and the receive transition matches peer, session, sequence and offered coordinates.",
+    "hardware": "The example models logical slots. Paired maintenance is an operator input and real TSCH is outside the ESP-NOW adapter."
+  },
+  "nodes": [
+    {
+      "id": "A",
+      "x": 155,
+      "y": 135
+    },
+    {
+      "id": "B",
+      "x": 485,
+      "y": 135
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "completed",
+      "title": "Both schedules install",
+      "steps": [
+        {
+          "event": "0 ms · A sends ADD",
+          "caption": "A opens generation 0, sequence 0 to negotiate one TX cell.",
+          "states": {
+            "A": "awaiting offer",
+            "B": "no RX cell"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "1 ms · B selects slot 3, channel 2",
+          "caption": "B reserves that candidate and offers it to A.",
+          "states": {
+            "A": "awaiting offer",
+            "B": "offered 3/2"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "2 ms · A requests confirmation",
+          "caption": "A installs TX when it requests the last message.",
+          "states": {
+            "A": "TX 3/2",
+            "B": "offered 3/2"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "3 ms · B installs the matching RX cell",
+          "caption": "An equal sequence and both coordinates match the offer.",
+          "states": {
+            "A": "TX 3/2",
+            "B": "RX 3/2"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "20 ms · Both service logical slot 35",
+          "caption": "The schedule fixture sees both sides select channel 5. It does not time a radio.",
+          "states": {
+            "A": "TX channel 5",
+            "B": "RX channel 5"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lost-confirmation",
+      "title": "Lost confirmation and repair",
+      "steps": [
+        {
+          "event": "1 ms · B offers slot 3, channel 2",
+          "caption": "Both parties refer to the same pair and generation.",
+          "states": {
+            "A": "awaiting offer",
+            "B": "offered 3/2"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "2 ms · Confirmation is lost",
+          "caption": "A has installed TX already. B still waits for confirmation.",
+          "states": {
+            "A": "TX 3/2",
+            "B": "offered 3/2"
+          },
+          "active": [
+            "A",
+            "B"
+          ],
+          "kind": "drop"
+        },
+        {
+          "event": "11 ms · B's wait expires",
+          "caption": "The installed TX and absent RX demonstrate conditional agreement.",
+          "states": {
+            "A": "TX 3/2",
+            "B": "no RX cell"
+          }
+        },
+        {
+          "event": "12 ms · Paired maintenance clears old state",
+          "caption": "Both sides set generation 1; delayed generation-0 frames are then rejected.",
+          "states": {
+            "A": "generation 1",
+            "B": "generation 1"
+          }
+        },
+        {
+          "event": "16 ms · Rebuilt schedules align",
+          "caption": "The new transaction installs matching coordinates.",
+          "states": {
+            "A": "TX 3/2",
+            "B": "RX 3/2"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "matching-confirmation",
+      "title": "Both offered coordinates must match",
+      "theorem": "rust_matches_confirm_correct",
+      "statement": "The extracted guard accepts a confirmation exactly when its slot and channel both equal the offer.",
+      "property": "Safety",
+      "scope": "Local",
+      "quantifies": "All offered and confirmed 8-bit slot and channel values.",
+      "assumptions": [
+        "The runtime calls this guard for a matching peer and transaction."
+      ],
+      "unit": "Boolean acceptance at the responder.",
+      "boundary": "Timeout and wire identity are separate checks in the wrapper.",
+      "witness": "A confirmation for slot 3/channel 1 fails when the offer was slot 3/channel 2."
+    },
+    {
+      "id": "complementary-cells",
+      "title": "Completed schedules agree on coordinates",
+      "theorem": "rust_completed_cells_complementary",
+      "statement": "A matching confirmation gives an abstract completed exchange with equal TX and RX coordinates.",
+      "property": "Conditional agreement",
+      "scope": "Network",
+      "quantifies": "Accepted responder coordinates for a modeled exchange.",
+      "assumptions": [
+        "One authentic peer pair and session.",
+        "The accepted frame corresponds to the initiator's last confirmation."
+      ],
+      "unit": "Equality of the slot and channel offsets in the exchange model.",
+      "boundary": "The bridge uses the extracted coordinate guard. A network-wide delivery guarantee is outside this theorem.",
+      "witness": "If both parties complete with the offered 3/2 coordinate, they can service matching slot opportunities."
+    },
+    {
+      "id": "lost-final-frame",
+      "title": "A lost confirmation can leave one side installed",
+      "theorem": "lost_confirmation_can_leave_one_sided",
+      "statement": "The model permits the initiator to install a TX cell while the responder's RX state is still empty.",
+      "property": "Counterexample",
+      "scope": "Network model",
+      "quantifies": "Any offered cell in the exchange model.",
+      "assumptions": [
+        "A confirmation can be lost after optimistic initiator installation."
+      ],
+      "unit": "TX installed with RX absent.",
+      "boundary": "The scheduled reset and timeout behavior is covered by the fixture; no physical TSCH timing is proved.",
+      "witness": "A installs TX at 2 ms, and B times out at 11 ms."
+    }
+  ],
+  "default": "complementary-cells",
+  "pseudocode": "A requests ADD; B chooses and returns a cell.\nA sends CONFIRM and installs TX.\nB installs RX if the same transaction and both coordinates match.",
+  "traceOrigin": "Selected events from the version-1 conformance fixture. Times are simulated and captions omit intermediate events.",
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim example",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/sixp_schedule.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/18_sixp_schedule"
+    }
+  ],
+  "entry": [
+    {
+      "path": "protocols/sixp-schedule/src/transition.rs",
+      "label": "Rust decision kernel"
+    },
+    {
+      "path": "protocols/sixp-schedule/src/lib.rs",
+      "label": "Rust event adapter"
+    },
+    {
+      "path": "proofs/SixpSchedule/extract.rs",
+      "label": "Charon/Aeneas extraction entry point"
+    }
+  ],
+  "tests": [
+    {
+      "path": "protocols/sixp-schedule/tests/confirmation.rs",
+      "symbol": "confirm_with_wrong_channel_is_ignored",
+      "label": "Wrong-channel confirmation regression"
+    },
+    {
+      "path": "protocols/sixp-schedule/src/lib.rs",
+      "symbol": "pinned_fixtures",
+      "label": "Pinned 6P replay"
+    }
+  ]
+}

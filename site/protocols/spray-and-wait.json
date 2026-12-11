@@ -1,0 +1,319 @@
+{
+  "slug": "spray-and-wait",
+  "title": "Binary Spray and Wait",
+  "proof": "SprayAndWait",
+  "question": "Can duplicate or lost acknowledgments create extra copy permissions?",
+  "rule": "Reserve half of a spraying holder's credits for a new relay, then spend one credit for direct delivery.",
+  "example": "protocols/spray-and-wait",
+  "default": "credit-conservation",
+  "pseudocode": "On a new relay contact with n>1: reserve floor(n/2) before sending.\nOn repeat contact: replay the same pending grant.\nOnly first acceptance moves credits to the recipient.\nOn direct destination contact, reserve one; delivery consumes it.",
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/spray-and-wait/src/transition.rs",
+      "symbol": "grant_half"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/SprayAndWait/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/SprayAndWait/Spec.lean"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/spray-and-wait/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "implementation": {
+    "model": "One fresh message has held and transferable outstanding credit. An acceptance moves one distinct reservation from outstanding to held.",
+    "rust": "The extracted function computes the relay's half-grant. The wrapper tracks grant identity, reservations, deduplication and ACK metadata.",
+    "hardware": "Contacts, successful sends, restart behavior and custody recovery need separate premises. A lost grant can permanently strand its permission."
+  },
+  "traceLabel": "Selected events from the pinned conformance fixtures. The diagrams omit some intermediate events.",
+  "traceSource": {
+    "label": "Pinned fixture corpus",
+    "path": "fixtures/cohort/spray-and-wait.json"
+  },
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim implementation",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/spray_and_wait.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/11_spray_and_wait"
+    }
+  ],
+  "tests": [
+    {
+      "label": "Pinned host fixture replay",
+      "path": "protocols/spray-and-wait/tests/conformance.rs",
+      "symbol": "pinned_pywi_sim_fixtures"
+    },
+    {
+      "label": "Runtime wrapper host check",
+      "path": "protocols/spray-and-wait/tests/conformance.rs",
+      "symbol": "wrapper_wait_phase_drops_ineligible_contact_and_delivers_direct"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 90,
+      "y": 125
+    },
+    {
+      "id": "B",
+      "x": 250,
+      "y": 90
+    },
+    {
+      "id": "C",
+      "x": 250,
+      "y": 220
+    },
+    {
+      "id": "D",
+      "x": 410,
+      "y": 90
+    },
+    {
+      "id": "E",
+      "x": 560,
+      "y": 90
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ],
+    [
+      "A",
+      "C"
+    ],
+    [
+      "B",
+      "D"
+    ],
+    [
+      "D",
+      "E"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "lost-ack",
+      "title": "Lost ACK and exact replay",
+      "steps": [
+        {
+          "event": "A reserves three of seven",
+          "caption": "A retains four permissions and requests a three-permission grant to B.",
+          "states": {
+            "A": "holds 4",
+            "B": "empty",
+            "C": "empty",
+            "D": "empty",
+            "E": "destination"
+          }
+        },
+        {
+          "event": "A → B · grant 3",
+          "caption": "B accepts the reservation once and requests an ACK. Aggregate held credits now include B's three.",
+          "states": {
+            "A": "holds 4",
+            "B": "holds 3",
+            "C": "empty",
+            "D": "empty",
+            "E": "destination"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B → A · ACK lost",
+          "caption": "A retains the pending send record. Its original three permissions already belong to B.",
+          "states": {
+            "A": "4 · ACK pending",
+            "B": "holds 3",
+            "C": "empty",
+            "D": "empty",
+            "E": "destination"
+          },
+          "active": [
+            "B",
+            "A"
+          ],
+          "kind": "drop"
+        },
+        {
+          "event": "A → B · matching grant replay",
+          "caption": "B recognizes the exact duplicate and sends another ACK. It still holds three permissions.",
+          "states": {
+            "A": "4 · same grant",
+            "B": "holds 3",
+            "C": "empty",
+            "D": "empty",
+            "E": "destination"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "A → C · grant 2",
+          "caption": "A can use its remaining credit to reserve two for C and retain two.",
+          "states": {
+            "A": "holds 2",
+            "B": "holds 3",
+            "C": "holds 2",
+            "D": "empty",
+            "E": "destination"
+          },
+          "active": [
+            "A",
+            "C"
+          ]
+        },
+        {
+          "event": "B → D · grant 1",
+          "caption": "D receives one permission and enters wait mode, with no further relay grants.",
+          "states": {
+            "A": "holds 2",
+            "B": "holds 2",
+            "C": "holds 2",
+            "D": "holds 1",
+            "E": "destination"
+          },
+          "active": [
+            "B",
+            "D"
+          ]
+        },
+        {
+          "event": "D → E · direct delivery",
+          "caption": "D spends one credit. E records the application value exactly once in this trace.",
+          "states": {
+            "A": "holds 2",
+            "B": "holds 2",
+            "C": "holds 2",
+            "D": "holds 0",
+            "E": "delivered"
+          },
+          "active": [
+            "D",
+            "E"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lost-grant",
+      "title": "A lost grant remains reserved",
+      "steps": [
+        {
+          "event": "A requests a relay grant",
+          "caption": "A starts with three permissions and reserves one for B.",
+          "states": {
+            "A": "holds 2",
+            "B": "empty",
+            "C": "empty",
+            "D": "unused",
+            "E": "destination"
+          }
+        },
+        {
+          "event": "A → B · grant lost",
+          "caption": "No first acceptance occurs. A keeps the reservation outstanding while B remains empty.",
+          "states": {
+            "A": "2 · 1 outstanding",
+            "B": "empty",
+            "C": "empty",
+            "D": "unused",
+            "E": "destination"
+          },
+          "active": [
+            "A",
+            "B"
+          ],
+          "kind": "drop"
+        },
+        {
+          "event": "A → C · separate grant",
+          "caption": "A allocates a different remaining permission to C. The lost B grant has not been refunded.",
+          "states": {
+            "A": "1 · 1 outstanding",
+            "B": "empty",
+            "C": "holds 1",
+            "D": "unused",
+            "E": "destination"
+          },
+          "active": [
+            "A",
+            "C"
+          ]
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "credit-conservation",
+      "title": "Copy permissions never exceed the initial budget",
+      "theorem": "SprayAndWait.rust_credits_never_exceed_initial",
+      "statement": "The total of held permissions and transferable outstanding grants never grows beyond the initial amount in a finite Rust-linked accounting run.",
+      "scope": "Network",
+      "property": "Resource bound",
+      "quantifies": "Every initial ledger and finite ordered sequence of modeled reservation, acceptance, delivery and replay/loss events.",
+      "assumptions": [
+        "The run covers one fresh message. Each accepted grant is paired to a distinct outstanding reservation.",
+        "Loss or replay does not mint a grant. The modeled holder's amount bounds its reservation."
+      ],
+      "unit": "Held plus outstanding transferable credit, counted once by ownership.",
+      "boundary": "The proof uses the extracted split and treats authentic first acceptance as a model event. The per-peer ACK table and hardware delivery are outside this replay.",
+      "witness": "Lose an ACK after acceptance and replay the same grant. Its weight already belongs to the recipient.",
+      "source": {
+        "path": "proofs/SprayAndWait/Network.lean",
+        "symbol": "credits"
+      }
+    },
+    {
+      "id": "binary-split",
+      "title": "Exact floor-half grant",
+      "theorem": "SprayAndWait.rust_grant_half_correct",
+      "statement": "For every u8 input, the extracted calculation returns floor(holding/2).",
+      "scope": "Local",
+      "property": "Safety",
+      "quantifies": "All representable u8 holding counts.",
+      "assumptions": [
+        "The wrapper applies the calculation to a spraying holder with more than one permission."
+      ],
+      "unit": "Size of the next relay grant.",
+      "boundary": "This addresses the arithmetic. Contact eligibility, reservation and the ACK map are separate checks.",
+      "witness": "A holding of seven yields a grant of three; the remaining four stay with the sender."
+    },
+    {
+      "id": "lost-grant-witness",
+      "title": "A missing grant can remain outstanding",
+      "theorem": "SprayAndWait.lost_grant_can_remain_outstanding",
+      "statement": "After a reservation of three out of seven and then loss, the model has four held and three outstanding permissions.",
+      "scope": "Network",
+      "property": "Boundary witness",
+      "quantifies": "A two-event accounting trace for one message.",
+      "assumptions": [
+        "A lost grant has no matching acceptance, and the model never refunds it."
+      ],
+      "unit": "Distribution of held and outstanding permission.",
+      "boundary": "The witness shows lost progress without violating the resource bound.",
+      "witness": "If B never receives the grant, the three permissions stay unavailable to every holder."
+    }
+  ]
+}

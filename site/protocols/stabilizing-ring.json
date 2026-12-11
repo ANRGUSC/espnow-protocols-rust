@@ -1,0 +1,236 @@
+{
+  "slug": "stabilizing-ring",
+  "title": "Dijkstra self-stabilizing ring",
+  "question": "How quickly do enabled moves leave a ring with one privilege?",
+  "rule": "With atomic predecessor reads, the bottom advances on equality and followers copy their predecessor on inequality.",
+  "proof": "StabilizingRing",
+  "default": "stabilizes",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/stabilizing-ring/src/transition.rs",
+      "symbol": "next_register"
+    },
+    {
+      "label": "ESP-NOW and simulator event wrapper",
+      "path": "protocols/stabilizing-ring/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "pseudocode": "if bottom and predecessor equals current: advance modulo K\nif follower and predecessor differs: copy predecessor\notherwise: no enabled move\natomic model supplies current predecessor; radio variant supplies its latest cached observation",
+  "tests": [
+    {
+      "label": "Pinned atomic and stale-read fixtures",
+      "path": "protocols/stabilizing-ring/tests/replay.rs",
+      "symbol": "pinned_ring_fixtures"
+    },
+    {
+      "label": "Wireless predecessor check",
+      "path": "protocols/stabilizing-ring/tests/runtime.rs",
+      "symbol": "only_predecessor_register_can_enable_wireless_move"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 320,
+      "y": 62
+    },
+    {
+      "id": "B",
+      "x": 145,
+      "y": 197
+    },
+    {
+      "id": "C",
+      "x": 495,
+      "y": 197
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ],
+    [
+      "B",
+      "C"
+    ],
+    [
+      "C",
+      "A"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "central-daemon",
+      "title": "Atomic reads recover then preserve legitimacy",
+      "steps": [
+        {
+          "event": "Start with two privileges",
+          "caption": "A is the bottom node. B and C can each copy an unequal predecessor; A cannot advance.",
+          "states": {
+            "A": "A register 0",
+            "B": "B register 1",
+            "C": "C register 2"
+          }
+        },
+        {
+          "event": "The daemon selects B",
+          "caption": "B atomically reads A=0 and copies it. C remains enabled because its register differs from B's.",
+          "states": {
+            "A": "A register 0",
+            "B": "B register 0",
+            "C": "C register 2"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "The daemon selects C",
+          "caption": "C copies B=0. A is now the only enabled node, because its predecessor C equals A.",
+          "states": {
+            "A": "A enabled at 0",
+            "B": "B register 0",
+            "C": "C register 0"
+          },
+          "active": [
+            "B",
+            "C"
+          ]
+        },
+        {
+          "event": "A moves while legitimate",
+          "caption": "A reads C=0 and advances to 1. B becomes the only enabled node.",
+          "states": {
+            "A": "A register 1",
+            "B": "B enabled at 0",
+            "C": "C register 0"
+          },
+          "active": [
+            "C",
+            "A"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stale-predecessor",
+      "title": "A delayed register advertisement prevents a move",
+      "steps": [
+        {
+          "event": "A, B and C have register 1",
+          "caption": "B still holds its last advertised A=1. A is the bottom and currently the only enabled node.",
+          "states": {
+            "A": "A register 1",
+            "B": "B caches A=1",
+            "C": "C register 1"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "A advances; B's cache stays at 1",
+          "caption": "The actual register values now enable B because A=2. B sees the older value and does not copy on this activation.",
+          "states": {
+            "A": "A register 2",
+            "B": "B sees stale 1",
+            "C": "C register 1"
+          },
+          "active": [
+            "A",
+            "B"
+          ],
+          "kind": "drop"
+        },
+        {
+          "event": "Fresh advertisement reaches B",
+          "caption": "B finally observes A=2 and copies it. The timed activation using stale state did not implement the atomic rule.",
+          "states": {
+            "A": "A register 2",
+            "B": "B register 2",
+            "C": "C register 1"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "stabilizes",
+      "title": "Two enabled atomic moves suffice for this ring",
+      "theorem": "StabilizingRing.rust_three_node_settles_after_two_moves",
+      "statement": "Every two-transition execution of the three-node, K=3 atomic ring ends in a legitimate state with one enabled privilege.",
+      "scope": "Three-node atomic daemon",
+      "property": "Bounded stabilization",
+      "quantifies": "All 27 legal starting states and every pair of enabled transitions.",
+      "assumptions": [
+        "Fixed logical three-node ring, with A distinguished and K=3.",
+        "Each move reads the actual current predecessor value and one enabled node moves atomically."
+      ],
+      "unit": "Enabled atomic transitions.",
+      "boundary": "This theorem does not use elapsed time, timer callbacks or cached wireless reads. Larger rings need a general convergence proof.",
+      "witness": "A=0, B=1, C=2 has two privileges. B then C reaches one.",
+      "source": {
+        "path": "proofs/StabilizingRing/Spec.lean",
+        "symbol": "legitimate"
+      }
+    },
+    {
+      "id": "closure",
+      "title": "Legitimacy persists after an enabled move",
+      "theorem": "StabilizingRing.rust_legitimate_closed",
+      "statement": "Any extracted enabled transition of the same three-node atomic model preserves the single enabled privilege.",
+      "scope": "Three-node atomic daemon",
+      "property": "Safety",
+      "quantifies": "Every legitimate state and its enabled successor.",
+      "assumptions": [
+        "Exact current predecessor reads."
+      ],
+      "unit": "The number of enabled privileges.",
+      "boundary": "Cached neighbor advertisements can delay or change which transition is taken.",
+      "witness": "In the atomic branch, A advances from the all-zero state and B becomes the sole enabled node.",
+      "source": {
+        "path": "proofs/StabilizingRing/Spec.lean",
+        "symbol": "moves"
+      }
+    },
+    {
+      "id": "local-rule",
+      "title": "Exact register update",
+      "theorem": "StabilizingRing.rust_next_register_correct",
+      "statement": "The extracted transition implements bottom increment with wraparound and follower copy on the specified conditions, rejecting illegal or disabled cases.",
+      "scope": "Single node",
+      "property": "Refinement",
+      "quantifies": "Both roles and all u16 register, predecessor and modulus inputs.",
+      "assumptions": [
+        "The wrapper chooses the supplied predecessor register and role."
+      ],
+      "unit": "One proposed new register value.",
+      "boundary": "The pure transition checks the supplied read. It cannot establish that read is current.",
+      "witness": "The replay exercises bottom wraparound and a stale wireless read.",
+      "source": {
+        "path": "protocols/stabilizing-ring/src/transition.rs",
+        "symbol": "next_register"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim implementation",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/stabilizing_ring.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/15_stabilizing_ring"
+    }
+  ]
+}

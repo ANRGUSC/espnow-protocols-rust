@@ -1,0 +1,43 @@
+{
+  "slug":"bcp-collection", "title":"Backpressure collection", "proof":"BcpCollection",
+  "question":"When does link loss or relay backlog change the next hop?",
+  "rule":"On each service event with queued data, choose the fresh neighbor with the greatest positive backlog-minus-link-cost score, or wait.",
+  "default":"maximum-positive-score",
+  "upstream":[
+    {"label":"Python example", "url":"https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/bcp_collection.py"},
+    {"label":"ESP-NOW C example", "url":"https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/21_bcp_collection"}
+  ],
+  "pseudocode":"filter to fresh neighbor backlogs and link estimates\nscore = (100 × (local backlog − remote backlog) − V × ETX_hundredths) × common rate\nscan neighbors in node order, replacing only on strict improvement above zero\nif chosen: request one transfer and remove the FIFO head",
+  "entry":[
+    {"label":"Production Rust maximum-score loop", "path":"protocols/bcp-collection/src/selection.rs", "symbol":"maximum_positive"},
+    {"label":"Aeneas extraction entry point", "path":"proofs/BcpCollection/extract.rs"},
+    {"label":"Pinned conformance fixture", "path":"fixtures/cohort/bcp-collection.json"},
+    {"label":"Lean score replay", "path":"proofs/BcpCollection/RustNetwork.lean", "symbol":"rustScan"},
+    {"label":"Rust queue service wrapper", "path":"protocols/bcp-collection/src/lib.rs", "symbol":"service"}
+  ],
+  "tests":[
+    {"label":"Pinned four-node diamond and queue traces", "path":"protocols/bcp-collection/tests/replay.rs", "symbol":"replays_diamond_and_queue_cases"},
+    {"label":"Signed arithmetic, tie and zero-score regression", "path":"protocols/bcp-collection/tests/replay.rs", "symbol":"score_uses_signed_64_bits_and_selection_prefers_lowest_equal_origin"}
+  ],
+  "nodes":[{"id":"A","x":95,"y":141},{"id":"B","x":320,"y":75},{"id":"C","x":320,"y":211},{"id":"D","x":545,"y":141}],
+  "edges":[["A","B"],["A","C"],["B","D"],["C","D"]],
+  "scenarios":[
+    {"id":"diamond","title":"Diamond with directed loss and changing backlog", "steps":[
+      {"event":"A forms backlog six and estimates both links", "caption":"Only one of A’s first four probes reaches B, yet all four reach C. B advertises backlog 0 and C advertises 1. D is the sink with backlog zero.","active":["A","B"],"states":{"A":"Backlog 6","B":"ETX 4.00 · Q 0","C":"ETX 1.00 · Q 1","D":"Sink · Q 0"}},
+      {"event":"A sends through C under directed loss", "caption":"With V=1 and rate=1 the scores in hundredths are B=200 and C=400. A requests one transfer of its FIFO head to C.","active":["A","C"],"states":{"A":"Chooses C","B":"Score 200","C":"Score 400","D":"Sink · Q 0"}},
+      {"event":"Restored probe delivery makes B preferable", "caption":"After a full 20/20 A→B receive window both link proxies are 1.00. With A backlog 5, B backlog 0 and C backlog 1, A scores B=400 and C=300.","active":["A","B"],"states":{"A":"Chooses B · Q 5","B":"Score 400","C":"Score 300","D":"Sink · Q 0"}},
+      {"event":"B's backlog rises and A selects C again", "caption":"A now has backlog 4, B advertises 6, and C's advertisement is 1. B scores −300 and C scores 200. A chooses C.","active":["A","C"],"states":{"A":"Chooses C · Q 4","B":"Score −300 · Q 6","C":"Score 200 · Q 1","D":"Sink · Q 0"}},
+      {"event":"The fixture settles three unique sink deliveries", "caption":"Both relay paths deliver items. At simulated 23 ms, 12 injected items are represented by nine queued items and three unique sink deliveries. One duplicate frame is suppressed.","active":["B","D"],"states":{"A":"3 queued","B":"5 queued","C":"1 queued","D":"3 delivered"}}
+    ]},
+    {"id":"tie-and-stale","title":"Tie, zero-score wait and expired advertisement", "steps":[
+      {"event":"B and C both score 100", "caption":"Both links have ETX 1.00 and advertised backlog 0. With two items queued, the equal positive scores give the first choice to B by node order.","active":["A","B"],"states":{"A":"Chooses B · Q 2","B":"Score 100","C":"Score 100","D":"Sink"}},
+      {"event":"With one item left, both scores are zero", "caption":"A waits and retains its FIFO head. Zero is never an improvement above the initial score of zero.","states":{"A":"Waits · Q 1","B":"Score 0","C":"Score 0","D":"Sink"}},
+      {"event":"B's backlog advertisement expires", "caption":"A now has two queued items again. Replaying B’s old advertisement does not refresh it. C’s fresh advertisement can enter the scan, and A chooses C.","active":["A","C"],"states":{"A":"Chooses C · Q 2","B":"Stale backlog","C":"Score 100","D":"Sink"}}
+    ]}
+  ],
+  "claims":[
+    {"id":"maximum-positive-score","title":"The eligible scan retains a maximum score","theorem":"BcpCollection.rust_eligible_maximum","statement":"With a starting score of zero, the scan driven by the extracted Rust comparison returns a score at least as high as every supplied eligible score.","scope":"Local history","property":"Safety","quantifies":"Every finite candidate list carrying signed 64-bit scores and every successful Rust-linked replay.","assumptions":["The enclosing transition supplies only fresh eligible neighbors, in deterministic node order. The replay starts at score zero."],"unit":"Comparison of each candidate score with the final selected score.","boundary":"The theorem links the extracted comparison through a Lean scan. It does not verify score arithmetic, eligibility filtering or the complete production traversal.","witness":"When A sees B=200 and C=400 in the diamond schedule, C outranks B.","source":{"path":"protocols/bcp-collection/src/score_guard.rs","symbol":"improves"}},
+    {"id":"wait-on-nonpositive","title":"No positive candidate means wait","theorem":"BcpCollection.rust_waits_iff_no_positive","statement":"A Rust-linked replay started at zero yields a strictly positive score exactly when an eligible candidate has a strictly positive score.","scope":"Local history","property":"Safety","quantifies":"Every finite candidate list and successful Rust-linked replay from zero.","assumptions":["For a nonempty FIFO, the runtime issues a transfer only with a positive selected score."],"unit":"Existence of a positive candidate and positivity of the replay result.","boundary":"Waiting neither proves fairness nor rules out future starvation under persistent congestion or incomplete information.","witness":"When the only two eligible scores are zero and zero, A waits.","source":{"path":"proofs/BcpCollection/RustNetwork.lean","symbol":"rustScan"}},
+    {"id":"flow-accounting","title":"Modeled transfers preserve logical item accounting","theorem":"BcpCollection.rust_modeled_flow_conserved","statement":"Every modeled finite execution balances injected items against queued, pending, delivered and dropped items.","scope":"Network","property":"Safety","quantifies":"Every reachable modeled ledger from the empty initial state.","assumptions":["Only a positive extracted-choice replay can move an item into scheduler custody. A first terminal outcome consumes that pending item and duplicate copies have no ownership."],"unit":"Counts of logical items, with one ownership location per item under the scheduler contract.","boundary":"Relating runtime actions and item identities to this ledger is an independent refinement obligation. The invariant does not imply throughput or loss-free delivery.","witness":"The diamond ends with 12 injections, nine queued items and three unique sink deliveries.","source":{"path":"proofs/BcpCollection/RustNetwork.lean","symbol":"RustReach"}}
+  ]
+}

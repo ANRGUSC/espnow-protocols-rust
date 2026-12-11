@@ -1,0 +1,241 @@
+{
+  "slug": "ftsp-sync",
+  "title": "FTSP-style clock synchronization",
+  "question": "For how long can a fitted clock conversion use its latest sample?",
+  "rule": "A fixed root supplies timestamps. A follower fits an affine conversion from accepted samples and stops using the fit after its holdover budget.",
+  "proof": "FtspSync",
+  "default": "fresh-report",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/ftsp-sync/src/transition.rs",
+      "symbol": "holdover_fresh"
+    },
+    {
+      "label": "ESP-NOW and simulator event wrapper",
+      "path": "protocols/ftsp-sync/src/lib.rs",
+      "symbol": "on_event"
+    }
+  ],
+  "pseudocode": "accept fresh sequence and spaced timestamp pair\nkeep bounded recent samples; reject an implausible slope\nquery only with a fit and a fresh latest sample\nrelay once per accepted sequence while fresh",
+  "tests": [
+    {
+      "label": "Pinned skew, outage and degenerate-fit fixtures",
+      "path": "protocols/ftsp-sync/tests/replay.rs",
+      "symbol": "pinned_clock_fixtures"
+    },
+    {
+      "label": "Runtime timestamps and exact expiry",
+      "path": "protocols/ftsp-sync/tests/runtime.rs",
+      "symbol": "runtime_uses_simulator_time_for_transmit_and_receive_samples"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 150,
+      "y": 140
+    },
+    {
+      "id": "B",
+      "x": 490,
+      "y": 140
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "skew-and-outage",
+      "title": "Injected skew followed by a beacon outage",
+      "steps": [
+        {
+          "event": "Root sends sample 1",
+          "caption": "A stamps tick 1000. B's oscillator is faster and offset; after the injected delay its local receive tick is 1017.",
+          "states": {
+            "A": "Root 1000",
+            "B": "One sample"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "A second accepted sample determines a fit",
+          "caption": "The second sample is (2027 local, 2002 root). Delay correction is injected by this synthetic fixture.",
+          "states": {
+            "A": "Root 2000",
+            "B": "Two samples"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B converts and relays",
+          "caption": "At local tick 2532 the fitted root tick is 2502. B emits one relay for sequence 2.",
+          "states": {
+            "A": "Sequence 2",
+            "B": "Estimate 2502"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "Holdover expires without another sample",
+          "caption": "At local tick 3045, the latest sample at 2027 is older than the configured 600 ticks. B reports no estimate.",
+          "states": {
+            "A": "Beacon outage",
+            "B": "Fit unavailable"
+          },
+          "active": [
+            "A",
+            "B"
+          ],
+          "kind": "drop"
+        }
+      ]
+    },
+    {
+      "id": "degenerate-fit",
+      "title": "Too-close, implausible and wrapped observations",
+      "steps": [
+        {
+          "event": "B accepts the first timestamp pair",
+          "caption": "The near-degenerate fixture injects local tick 50 and root tick 50.",
+          "states": {
+            "A": "Root tick 50",
+            "B": "One sample"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "B rejects two bad follow-ups",
+          "caption": "Local tick 53 is too close. A later proposed pair has an implausible slope and is also rejected.",
+          "states": {
+            "A": "Injected samples",
+            "B": "One sample"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        },
+        {
+          "event": "Valid sample fits; wrapped tick is rejected",
+          "caption": "B accepts the pair (60, 60). A subsequent local tick 1 cannot advance this unwrapped session.",
+          "states": {
+            "A": "Fresh session",
+            "B": "Two samples"
+          },
+          "active": [
+            "A",
+            "B"
+          ]
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "fresh-report",
+      "title": "A reported fit has a fresh sample basis",
+      "theorem": "FtspSync.rust_reporting_basis_fresh",
+      "statement": "For every modeled non-root report, the basis is the latest accepted sample, which is no later than the query and no older than the holdover budget.",
+      "scope": "Follower report history",
+      "property": "Safety",
+      "quantifies": "All modeled report histories and representable age comparisons.",
+      "assumptions": [
+        "The wrapper supplies the latest sample and the correct subtraction of unwrapped local ticks.",
+        "Other production conditions, including a fitted model, are separate prerequisites of a report."
+      ],
+      "unit": "Local oscillator ticks at the time of query.",
+      "boundary": "The theorem bounds age. A conversion error bound requires timestamp uncertainty, sample geometry and drift assumptions.",
+      "witness": "B returns an estimate at tick 2532 and returns none after the outage.",
+      "source": {
+        "path": "proofs/FtspSync/Network.lean",
+        "symbol": "latest"
+      }
+    },
+    {
+      "id": "holdover",
+      "title": "Exact holdover comparison",
+      "theorem": "FtspSync.rust_holdover_fresh_correct",
+      "statement": "The extracted Boolean comparison accepts an age exactly when it is at most its allowance.",
+      "scope": "Single node",
+      "property": "Refinement",
+      "quantifies": "Every u32 age and allowance.",
+      "assumptions": [
+        "The wrapper has converted nonnegative elapsed ticks into an age."
+      ],
+      "unit": "Elapsed local ticks.",
+      "boundary": "The comparison assumes the age calculation and timestamp source.",
+      "witness": "A report remains available at exact equality and expires one tick later.",
+      "source": {
+        "path": "protocols/ftsp-sync/src/transition.rs",
+        "symbol": "holdover_fresh"
+      }
+    },
+    {
+      "id": "expiry",
+      "title": "An old basis cannot produce a report",
+      "theorem": "FtspSync.rust_no_refresh_expires",
+      "statement": "When a sample has aged past the holdover budget, it cannot be the basis of a report in the modeled history.",
+      "scope": "Follower report history",
+      "property": "Expiry safety",
+      "quantifies": "Any modeled trace, sample and later tick beyond the bound.",
+      "assumptions": [
+        "No newer accepted sample replaces the proposed basis."
+      ],
+      "unit": "Local tick difference.",
+      "boundary": "A new legitimate sample can restore availability; this result does not imply a deadline for service.",
+      "witness": "The outage illustrates disappearance of the estimate after the budget.",
+      "source": {
+        "path": "protocols/ftsp-sync/src/transition.rs",
+        "symbol": "holdover_fresh"
+      }
+    },
+    {
+      "id": "conditional-error",
+      "title": "Conversion error under an explicit fit contract",
+      "theorem": "FtspSync.rust_report_conditional_error",
+      "statement": "For a modeled follower report, the affine conversion error is bounded by the timestamp-anchor error plus the rate error times the holdover budget plus the rounding error.",
+      "scope": "Follower report history",
+      "property": "Conditional quantitative bound",
+      "quantifies": "Every report with fitted anchor, rate and rounding estimates meeting the stated bounds.",
+      "assumptions": [
+        "Anchor and rate error bounds come from the timestamp and regression-fit contract.",
+        "Rates and all timestamp quantities are represented in common fixed-point units.",
+        "The production age gate supplies the elapsed-time bound."
+      ],
+      "unit": "Absolute error in common fixed-point timestamp units.",
+      "boundary": "The theorem composes supplied error premises. Deriving those premises from actual timestamp noise, sample geometry or hardware measurements remains separate.",
+      "witness": "The two-sample synthetic fixture illustrates a fitted estimate before holdover expires.",
+      "source": {
+        "path": "proofs/FtspSync/Network.lean",
+        "symbol": "inErrorBudget"
+      }
+    }
+  ],
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim implementation",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/ftsp_sync.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/17_ftsp_sync"
+    }
+  ]
+}

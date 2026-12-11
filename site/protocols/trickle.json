@@ -1,0 +1,263 @@
+{
+  "slug": "trickle",
+  "title": "Trickle",
+  "proof": "Trickle",
+  "question": "When does a node suppress a redundant advertisement?",
+  "rule": "Listen first, then allow one decision in the interval's second half if consistency remains below the threshold.",
+  "example": "protocols/trickle",
+  "default": "single-interval-decision",
+  "pseudocode": "Start interval and reset the consistency count.\nAt a qualifying decision timer, consume the decision.\nAdvertise if k=infinity or count<k.\nDouble at interval expiry; reset on inconsistency above the minimum.",
+  "language": "Rust",
+  "extractor": "Aeneas",
+  "entry": [
+    {
+      "label": "Production Rust transition",
+      "path": "protocols/trickle/src/transition.rs",
+      "symbol": "permits"
+    },
+    {
+      "label": "Aeneas extraction entry point",
+      "path": "proofs/Trickle/extract.rs"
+    },
+    {
+      "label": "Lean model",
+      "path": "proofs/Trickle/Spec.lean"
+    },
+    {
+      "label": "Rust event wrapper",
+      "path": "protocols/trickle/src/lib.rs",
+      "symbol": "on_timed_event"
+    }
+  ],
+  "implementation": {
+    "model": "The replay counts advertising decisions for one current generation. Timer qualifications and consistent-message counts are inputs.",
+    "rust": "The extracted redundancy gate checks c and k. The state machine and timed wrapper own generation tickets, interval resets and timer-service qualification.",
+    "hardware": "Physical airtime, radio delivery and stochastic progress need separate contracts. Hardware timer or queue loss may suppress service."
+  },
+  "traceLabel": "Selected events from the pinned conformance fixtures. The diagrams omit some intermediate events.",
+  "traceSource": {
+    "label": "Pinned fixture corpus",
+    "path": "fixtures/cohort/trickle.json"
+  },
+  "upstream": [
+    {
+      "label": "Pinned PyWiSim implementation",
+      "url": "https://github.com/ANRGUSC/PyWiSim/blob/7ccb31252e81c6ff47f4b589b6000c24ca30d1df/examples/cohort/trickle.py"
+    },
+    {
+      "label": "Pinned ESP-NOW C example",
+      "url": "https://github.com/ANRGUSC/espnow-protocols/tree/df62b89ece186e3119a2d1de4b8da3ab3ba05c81/examples/08_trickle"
+    }
+  ],
+  "tests": [
+    {
+      "label": "Pinned host fixture replay",
+      "path": "protocols/trickle/tests/conformance.rs",
+      "symbol": "pinned_pywi_sim_fixtures"
+    },
+    {
+      "label": "Runtime wrapper host check",
+      "path": "protocols/trickle/tests/conformance.rs",
+      "symbol": "wrapper_broadcasts_once_at_the_requested_decision_timer"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "A",
+      "x": 320,
+      "y": 75
+    },
+    {
+      "id": "B",
+      "x": 150,
+      "y": 205
+    },
+    {
+      "id": "C",
+      "x": 490,
+      "y": 205
+    }
+  ],
+  "edges": [
+    [
+      "A",
+      "B"
+    ],
+    [
+      "A",
+      "C"
+    ]
+  ],
+  "scenarios": [
+    {
+      "id": "suppression-and-reset",
+      "title": "Suppression, reset and a stale timer",
+      "steps": [
+        {
+          "event": "A opens generation 1",
+          "caption": "The initial interval lasts 8 ms; the sampled decision time is 4 ms.",
+          "states": {
+            "A": "v0 · c=0",
+            "B": "v0",
+            "C": "v0"
+          }
+        },
+        {
+          "event": "B → A · consistent v0",
+          "caption": "The first matching advertisement increments the consistency count.",
+          "states": {
+            "A": "v0 · c=1",
+            "B": "v0",
+            "C": "v0"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "C → A · consistent v0",
+          "caption": "The second arrival occurs before the timer in the fixture ordering, so c equals k=2.",
+          "states": {
+            "A": "v0 · c=2",
+            "B": "v0",
+            "C": "v0"
+          },
+          "active": [
+            "C",
+            "A"
+          ]
+        },
+        {
+          "event": "A's generation 1 decision",
+          "caption": "A consumes the timer and suppresses its send at equality.",
+          "states": {
+            "A": "decision consumed",
+            "B": "v0",
+            "C": "v0"
+          }
+        },
+        {
+          "event": "A's interval expires",
+          "caption": "Generation 2 doubles the interval from 8 ms to 16 ms.",
+          "states": {
+            "A": "generation 2",
+            "B": "v1 available",
+            "C": "v0"
+          }
+        },
+        {
+          "event": "B → A · inconsistent v1",
+          "caption": "A adopts v1 and resets to the minimum interval in generation 3.",
+          "states": {
+            "A": "v1 · generation 3",
+            "B": "v1",
+            "C": "v0"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "Old generation 2 timer",
+          "caption": "The stale timer does not authorize a new broadcast.",
+          "states": {
+            "A": "generation 3 retained",
+            "B": "v1",
+            "C": "v0"
+          }
+        }
+      ]
+    },
+    {
+      "id": "infinite-redundancy",
+      "title": "Suppression disabled",
+      "steps": [
+        {
+          "event": "A opens a 5 ms interval",
+          "caption": "The qualifying decision is scheduled at 4 ms.",
+          "states": {
+            "A": "k=∞",
+            "B": "v0",
+            "C": "unused"
+          }
+        },
+        {
+          "event": "B → A · consistent v0",
+          "caption": "A counts the consistent message and still has no suppression threshold.",
+          "states": {
+            "A": "c=1 · k=∞",
+            "B": "v0",
+            "C": "unused"
+          },
+          "active": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "event": "A's decision timer fires",
+          "caption": "A requests one broadcast at 4 ms.",
+          "states": {
+            "A": "one request",
+            "B": "v0",
+            "C": "unused"
+          }
+        }
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "single-interval-decision",
+      "title": "At most one advertisement per generation",
+      "theorem": "Trickle.rust_one_decision_per_generation",
+      "statement": "Any finite Rust-linked decision replay for one retained interval generation requests at most one advertisement.",
+      "scope": "Local history",
+      "property": "Resource bound",
+      "quantifies": "Every u16 redundancy parameter, initial consumed flag and finite list of candidate timers.",
+      "assumptions": [
+        "Each event supplies whether it qualifies for this generation and falls within the decision window.",
+        "The consumed flag persists for this generation."
+      ],
+      "unit": "One logical advertisement request.",
+      "boundary": "Qualification, reset and hardware service belong to the wrapper and timing model.",
+      "witness": "A suppressed decision consumes the generation; replaying the timer cannot make it send.",
+      "source": {
+        "path": "proofs/Trickle/Network.lean",
+        "symbol": "replay"
+      }
+    },
+    {
+      "id": "redundancy-gate",
+      "title": "Suppress at and above the redundancy limit",
+      "theorem": "Trickle.rust_suppresses_at_redundancy",
+      "statement": "When k is positive and c is at least k, the extracted redundancy gate returns false.",
+      "scope": "Local",
+      "property": "Safety",
+      "quantifies": "Every u16 consistency count and positive u16 k at or below that count.",
+      "assumptions": [
+        "The count is the number of consistent observations represented at the decision, subject to saturation."
+      ],
+      "unit": "Boolean send authorization.",
+      "boundary": "k=0 encodes infinity and is a separate case. This gate cannot establish that the timer arrived.",
+      "witness": "At c=k=2 the production gate suppresses the send."
+    },
+    {
+      "id": "sparse-witness",
+      "title": "A sparse interval can send",
+      "theorem": "Trickle.one_when_sparse",
+      "statement": "The model sends once when the first qualifying decision observes c=1 and k=2. A later decision does not send again.",
+      "scope": "Local history",
+      "property": "Positive witness",
+      "quantifies": "Two qualifying model timer events in one interval.",
+      "assumptions": [
+        "The decision is initially unconsumed."
+      ],
+      "unit": "Number of requested advertisements.",
+      "boundary": "The witness models logical decisions rather than radio delivery.",
+      "witness": "The first decision permits a send and consumes the interval."
+    }
+  ]
+}
