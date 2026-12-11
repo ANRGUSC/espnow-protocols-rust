@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+if [[ $# != 1 || $1 != flooding ]]; then
+    echo 'Usage: bash scripts/verify-protocol flooding' >&2
+    exit 2
+fi
+
+generated="$root/proofs/Flooding/Generated"
+mkdir -p "$generated"
+
+charon=${CHARON:-charon}
+aeneas=${AENEAS:-aeneas}
+target=riscv32imc-unknown-none-elf
+toolchain=$($charon toolchain-version)
+rustup target add --toolchain "$toolchain" "$target"
+
+cd "$root/protocols/flooding"
+"$charon" cargo --preset=aeneas --dest-file "$generated/flooding.llbc" \
+    --exclude flooding --include flooding::wire -- --lib --locked --target "$target"
+"$aeneas" -backend lean -split-files -dest "$root/proofs" \
+    -subdir Flooding/Generated -namespace Flooding.Generated "$generated/flooding.llbc"
+
+cd "$root/proofs"
+lake build Flooding

@@ -1,0 +1,84 @@
+name: Lean verification
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      protocols: ${{ steps.detect.outputs.protocols }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: echo "protocols=$(python3 scripts/lean_affected.py "$BASE_SHA" "$HEAD_SHA")" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: select
+    if: needs.select.outputs.protocols != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        protocol: ${{ fromJSON(needs.select.outputs.protocols) }}
+    name: lean / ${{ matrix.protocol }}
+    env:
+      AENEAS_RELEASE: nightly-2026.12.10-0a8562f
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean and extraction tools
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location \
+            https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            --output "$RUNNER_TEMP/install-elan.sh"
+          sh "$RUNNER_TEMP/install-elan.sh" -y --default-toolchain none --no-modify-path
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          tools="$RUNNER_TEMP/espnow-aeneas"
+          mkdir -p "$tools"
+          gh release download "$AENEAS_RELEASE" --repo AeneasVerif/aeneas \
+            --pattern aeneas-linux-x86_64.tar.gz --dir "$tools"
+          (cd "$tools" && echo 'd6234cb3ce6ed4e634c6983e45defbc9f78003665d1f3a073e0c8428ef3f64c8  aeneas-linux-x86_64.tar.gz' | sha256sum --check)
+          tar -xzf "$tools/aeneas-linux-x86_64.tar.gz" -C "$tools"
+          echo "$tools" >> "$GITHUB_PATH"
+      - name: Check direct Lean specification and network theorems
+        working-directory: proofs
+        run: |
+          lean Flooding/Spec.lean
+          lean Flooding/Network.lean
+      - name: Re-extract Rust and check proofs
+        env:
+          PROTOCOL: ${{ matrix.protocol }}
+        run: bash scripts/verify-protocol "$PROTOCOL"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lean-generated-${{ matrix.protocol }}
+          path: proofs/Flooding/Generated
+          if-no-files-found: ignore
+
+  result:
+    name: Lean verification result
+    if: always()
+    needs: [select, verify]
+    runs-on: ubuntu-latest
+    env:
+      SELECT_RESULT: ${{ needs.select.result }}
+      VERIFY_RESULT: ${{ needs.verify.result }}
+      SELECTED: ${{ needs.select.outputs.protocols }}
+    steps:
+      - run: |
+          test "$SELECT_RESULT" = success
+          if test "$SELECTED" = '[]'; then
+            test "$VERIFY_RESULT" = skipped
+          else
+            test "$VERIFY_RESULT" = success
+          fi

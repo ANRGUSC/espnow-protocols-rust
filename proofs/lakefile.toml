@@ -1,0 +1,12 @@
+name = "espnow-proofs"
+defaultTargets = ["Flooding"]
+
+[[require]]
+name = "aeneas"
+git = "https://github.com/AeneasVerif/aeneas"
+subDir = "backends/lean"
+rev = "0a8562fa5bf989a4ecfd7d89af51f6b70509142b"
+
+[[lean_lib]]
+name = "Flooding"
+roots = ["Flooding.Check"]

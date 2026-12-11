@@ -2,19 +2,17 @@
 
 use protocol_api::{Action, Event, NodeId, Protocol};
 
+mod wire;
+
+pub use wire::MAX_VALUE_LEN;
+use wire::{handle_frame, HEADER};
+
 const START: u8 = 0;
-const UPDATE: u8 = 2;
-const HEADER: usize = 6;
-pub const MAX_VALUE_LEN: usize = 32;
 
 /// The transition shared by publication and reception of one configuration.
 /// The boolean records whether the runtime should request one broadcast.
 pub fn step(current: Option<u32>, incoming: u32) -> (Option<u32>, bool) {
-    let newer = match current {
-        Some(version) => version < incoming,
-        None => true,
-    };
-    if newer {
+    if wire::is_newer(current, incoming) {
         (Some(incoming), true)
     } else {
         (current, false)
@@ -30,24 +28,17 @@ pub struct Update<'a> {
 
 impl<'a> Update<'a> {
     pub fn decode(bytes: &'a [u8]) -> Option<Self> {
-        let [UPDATE, origin, a, b, c, d, value @ ..] = bytes else {
-            return None;
-        };
-        if value.len() > MAX_VALUE_LEN {
-            return None;
-        }
+        let snapshot = wire::decode(bytes)?;
         Some(Self {
-            origin: NodeId::from_byte(*origin)?,
-            version: u32::from_le_bytes([*a, *b, *c, *d]),
-            value,
+            origin: NodeId::from_byte(snapshot.origin)?,
+            version: snapshot.version,
+            value: snapshot.value,
         })
     }
 
     fn encode(self, buffer: &mut [u8; HEADER + MAX_VALUE_LEN]) -> &[u8] {
         let end = HEADER + self.value.len();
-        buffer[0] = UPDATE;
-        buffer[1] = self.origin.byte();
-        buffer[2..HEADER].copy_from_slice(&self.version.to_le_bytes());
+        buffer[..HEADER].copy_from_slice(&wire::header(self.origin.byte(), self.version));
         buffer[HEADER..end].copy_from_slice(self.value);
         &buffer[..end]
     }
@@ -75,31 +66,31 @@ impl Flood {
             .map(|version| (version, &self.value[..self.value_len]))
     }
 
-    fn accept(&mut self, update: Update<'_>, emit: &mut dyn FnMut(Action<'_>)) {
-        let (current, broadcast) = step(self.current, update.version);
-        self.current = current;
-        if broadcast {
-            self.value_len = update.value.len();
-            self.value[..self.value_len].copy_from_slice(update.value);
-            let mut packet = [0; HEADER + MAX_VALUE_LEN];
-            emit(Action::Broadcast(update.encode(&mut packet)));
-            emit(Action::Report(format_args!(
-                "accepted version {} from {}",
-                update.version, update.origin
-            )));
-        }
+    fn receive(&mut self, bytes: &[u8], emit: &mut dyn FnMut(Action<'_>)) {
+        let Some(accepted) = handle_frame(self.current, bytes) else {
+            return;
+        };
+        let snapshot = accepted.snapshot;
+        self.current = Some(snapshot.version);
+        self.value_len = snapshot.value.len();
+        self.value[..self.value_len].copy_from_slice(snapshot.value);
+        emit(Action::Broadcast(accepted.broadcast));
+        emit(Action::Report(format_args!(
+            "accepted version {} from {}",
+            snapshot.version,
+            char::from(snapshot.origin)
+        )));
     }
 
     pub fn publish(&mut self, version: u32, value: &[u8], emit: &mut dyn FnMut(Action<'_>)) {
         if value.len() <= MAX_VALUE_LEN {
-            self.accept(
-                Update {
-                    origin: self.id,
-                    version,
-                    value,
-                },
-                emit,
-            );
+            let mut packet = [0; HEADER + MAX_VALUE_LEN];
+            let update = Update {
+                origin: self.id,
+                version,
+                value,
+            };
+            self.receive(update.encode(&mut packet), emit);
         }
     }
 }
@@ -114,11 +105,7 @@ impl Protocol for Flood {
                 });
             }
             Event::Timer(START) if self.id == NodeId::A => self.publish(1, b"hello!", emit),
-            Event::Receive { bytes, .. } => {
-                if let Some(update) = Update::decode(bytes) {
-                    self.accept(update, emit);
-                }
-            }
+            Event::Receive { bytes, .. } => self.receive(bytes, emit),
             // Local requests contain a little-endian version followed by the value.
             Event::Local([a, b, c, d, value @ ..]) => {
                 self.publish(u32::from_le_bytes([*a, *b, *c, *d]), value, emit);
