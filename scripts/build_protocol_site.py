@@ -240,6 +240,7 @@ def home(protocols, revision):
 </article>""")
     return document(title, "./", f"""<section class="hero"><h1>{escape(title)}</h1>
 <p>Explore how a wireless protocol implemented in Rust on an ESP-32 device behaves, then inspect what its proofs guarantee. Step through a message exchange, choose a claim, and follow it from plain English to the Rust implementation and exact Lean theorem. See which assumptions the result needs, what the simulator tests, and where the guarantee ends.</p>
+<p>All seven wireless protocol demos are written in Rust and have properties verified in Lean. Aeneas translates selected Rust logic into Lean, and CI rechecks the affected proofs when the code changes. The repository includes a host simulator and ESP32-C3 firmware.</p>
 <p>{href(REPO, "Main repository")}</p></section>
 <section aria-labelledby="catalog"><h2 id="catalog">Explore the protocols</h2><div class="protocol-grid">{"".join(cards)}</div></section>
 <p class="source-list after-catalog">{href(source_url(revision, "examples/firmware"), "Shared firmware example")} · {href(source_url(revision, "sim"), "Host simulator")}</p>""")
