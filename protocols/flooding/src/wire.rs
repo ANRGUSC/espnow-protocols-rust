@@ -1,6 +1,7 @@
 pub const UPDATE: u8 = 2;
 pub const HEADER: usize = 6;
 pub const MAX_VALUE_LEN: usize = 32;
+const MAX_FRAME_LEN: usize = HEADER + MAX_VALUE_LEN;
 
 pub struct Snapshot<'a> {
     pub origin: u8,
@@ -21,7 +22,7 @@ pub fn header(origin: u8, version: u32) -> [u8; HEADER] {
 }
 
 pub fn decode(bytes: &[u8]) -> Option<Snapshot<'_>> {
-    if bytes.len() < HEADER || bytes.len() > HEADER + MAX_VALUE_LEN {
+    if bytes.len() < HEADER || bytes.len() > MAX_FRAME_LEN {
         return None;
     }
     let origin = bytes[1];
