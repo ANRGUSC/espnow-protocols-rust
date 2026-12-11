@@ -17,11 +17,13 @@ toolchain=$("$charon" toolchain-version)
 rustup toolchain install "$toolchain" --profile minimal \
     --component rustc-dev,llvm-tools,rust-src --target "$target"
 
-cd "$root/protocols/flooding"
-"$charon" cargo --preset=aeneas --dest-file "$generated/flooding.llbc" \
-    --exclude flooding --include flooding::wire -- --lib --locked --target "$target"
+cd "$root"
+"$charon" rustc --preset=aeneas --dest-file "$generated/flooding.llbc" -- \
+    --edition=2021 --crate-name flooding --crate-type lib --target "$target" \
+    "$root/proofs/Flooding/extract.rs"
 "$aeneas" -backend lean -split-files -dest "$root/proofs" \
     -subdir Flooding/Generated -namespace Flooding.Generated "$generated/flooding.llbc"
+grep -q 'def .*handle_frame' "$generated/Funs.lean"
 
 if [[ ${2:-} == --extract-only ]]; then
     exit 0
