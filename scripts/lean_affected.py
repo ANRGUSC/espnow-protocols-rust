@@ -6,6 +6,7 @@ import sys
 
 
 PROOF_TARGETS = {
+    "consensus": "proofs/Consensus/",
     "echo": "proofs/Echo/",
     "flooding": "proofs/Flooding/",
     "hello": "proofs/Hello/",

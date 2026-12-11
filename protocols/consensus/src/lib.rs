@@ -2,7 +2,9 @@
 
 use protocol_api::{Action, Event, NodeId, Protocol};
 
-const VOTE: u8 = 1;
+mod transition;
+
+use transition::Ballot;
 const PROPOSE: u8 = 0;
 const DECIDE: u8 = 1;
 
@@ -44,31 +46,31 @@ impl Protocol for Consensus {
                 });
             }
             Event::Timer(PROPOSE) => {
-                emit(Action::Broadcast(&[
-                    VOTE,
-                    self.id.byte(),
-                    u8::from(self.vote),
-                ]));
+                let own = Ballot {
+                    origin: self.id.byte(),
+                    yes: self.vote,
+                };
+                emit(Action::Broadcast(&transition::encode(own)));
             }
             Event::Timer(DECIDE) if self.decision.is_none() => {
                 let total = self.votes.iter().flatten().count();
                 let ones = self.votes.iter().flatten().filter(|&&value| value).count();
-                let decision = ones * 2 > total;
+                let decision = transition::majority(ones, total);
                 self.decision = Some(decision);
                 emit(Action::Report(format_args!(
                     "decided={} (votes seen={total}, ones={ones})",
                     u8::from(decision)
                 )));
             }
-            Event::Receive {
-                bytes: [VOTE, origin, value @ 0..=1],
-                ..
-            } => {
-                if let Some(origin) = NodeId::from_byte(*origin) {
+            Event::Receive { bytes, .. } => {
+                let Some(ballot) = transition::decode(bytes) else {
+                    return;
+                };
+                if let Some(origin) = NodeId::from_byte(ballot.origin) {
                     let recorded = &mut self.votes[origin.index()];
-                    if recorded.is_none() {
-                        *recorded = Some(*value == 1);
-                        emit(Action::Broadcast(&[VOTE, origin.byte(), *value]));
+                    if transition::accepts(recorded.is_some()) {
+                        *recorded = Some(ballot.yes);
+                        emit(Action::Broadcast(&transition::encode(ballot)));
                     }
                 }
             }
