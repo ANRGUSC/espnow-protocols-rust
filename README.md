@@ -2,6 +2,28 @@
 
 A Rust sibling to [ANRGUSC/espnow-protocols](https://github.com/ANRGUSC/espnow-protocols). The protocol libraries and shared API are `no_std` Rust. The ESP32-C3 firmware uses the C `wisim` adapter for ESP-NOW setup, packet I/O, callbacks, timers, and dispatch.
 
+## Verify the Rust protocols with Lean
+
+The [Lean proofs and verification guide](proofs/README.md) live under `proofs/`. Charon and Aeneas translate selected production Rust functions for the ESP32-C3 target. Lean checks their correspondence to independent specifications and proves properties over modeled protocol histories. Each proof states its delivery and state assumptions. The host tests exercise the simulator and runtime wrappers.
+
+On Linux, install Elan and Rustup and put `charon` and `aeneas` from the [pinned Aeneas release](https://github.com/AeneasVerif/aeneas/releases/tag/nightly-2026.12.10-0a8562f) on your `PATH`. From the repository root, run the verifier with a protocol ID from the table.
+
+```sh
+bash scripts/verify-protocol flooding
+```
+
+The script regenerates the selected protocol's Lean translation, builds its proofs with the pinned Lean toolchain, and checks the axioms used by its audited theorems. The [Lean CI workflow](.github/workflows/lean.yml) runs the affected proof targets on code changes.
+
+| Protocol ID | What Lean proves | Proofs and assumptions |
+| --- | --- | --- |
+| `flooding` | Stored versions track the maximum valid version processed. A network of N nodes requests at most N broadcasts per version while node state is retained. | [Theorem list](proofs/Flooding/Check.lean) · [Model and assumptions](proofs/README.md#versioned-flooding-global-theorems) |
+| `echo` | Parent links are acyclic. Under authentic delivery, a root completion report certifies that all nodes in its configured component joined and completed. | [Echo proofs](proofs/Echo/) · [Scope](proofs/Echo/README.md) |
+| `two-phase-commit` | Commit requires a YES from every participant. Under authentic delivery in a single transaction, all recorded decisions agree. | [Two-phase commit proofs](proofs/TwoPhaseCommit/) · [Scope](proofs/TwoPhaseCommit/README.md) |
+| `hello` | The wire bytes and frame checks match the specification. Only A can request a broadcast, and on-time timer service gives the exact periodic schedule. | [Hello proofs](proofs/Hello/) · [Scope](proofs/Hello/README.md) |
+| `leader-election` | Each node retains the highest-ranked candidate it has accepted. Nodes that receive the fixed, authentic global maximum agree on it. | [Leader election proofs](proofs/LeaderElection/) · [Scope](proofs/LeaderElection/README.md) |
+| `consensus` | The first deciding timer uses the votes then present. Ties decide false. Nodes with matching authentic vote sets at their deciding timers agree. | [Flood-and-majority proofs](proofs/Consensus/) · [Scope](proofs/Consensus/README.md) |
+| `aodv` | Route installation improves rank, hop increments are bounded, and next-hop routes are loop-free under authentic delivery with retained route tables. | [AODV proofs](proofs/Aodv/) · [Scope](proofs/Aodv/README.md) |
+
 ## Project layout
 
 | Path | Role |
@@ -55,7 +77,7 @@ Configure `WISIM_CHANNEL` and `WISIM_RSSI_THRESHOLD` with `idf.py -D` as needed.
 
 The C adapter comes from [`espnow-protocols` at `cb558a3`](https://github.com/ANRGUSC/espnow-protocols/tree/cb558a3190f372d9a8eddd7800009eebfd65d622/components/wisim), with startup ordering adjusted so the dispatcher queue exists before ESP-NOW receive callbacks are registered. The Rust flood adds a versioned packet format, and Echo adds a cross-edge rejection message. Run the same Rust build on all participating boards.
 
-These are single-run teaching protocols. Vote collection can disagree under loss, Echo and 2PC can wait indefinitely for missing messages, and protocol state is volatile across reboots. The [verification roadmap](proofs/README.md) states the proposed guarantees and their assumptions.
+These are single-run teaching protocols. Vote collection can disagree under loss, Echo and 2PC can wait indefinitely for missing messages, and protocol state is volatile across reboots. The [verification guide](proofs/README.md) documents the checked guarantees and their assumptions.
 
 ## License
 
