@@ -30,9 +30,9 @@ theorem rust_step_correct (s : State) (id : U8) (input : RustInput) (id_eq : id.
 def rustReplay (s : State) (id : U8) : List RustInput → Result (State × List Action)
   | [] => .ok (s, [])
   | input :: rest => do
-    let (next, actions) ← rustStep s id input
-    let (final, suffix) ← rustReplay next id rest
-    pure (final, actions ++ suffix)
+    let first ← rustStep s id input
+    let tail ← rustReplay first.1 id rest
+    pure (tail.1, first.2 ++ tail.2)
 
 theorem rust_replay_correct (s : State) (id : U8) (inputs : List RustInput) (id_eq : id.val = s.id) :
     rustReplay s id inputs = .ok (Trace.perform s (inputs.map RustInput.model)) := by
