@@ -8,6 +8,7 @@ import sys
 PROOF_TARGETS = {
     "echo": "proofs/Echo/",
     "flooding": "proofs/Flooding/",
+    "hello": "proofs/Hello/",
     "two-phase-commit": "proofs/TwoPhaseCommit/",
 }
 SHARED_PREFIXES = ("protocol-api/", "sim/", "espnow/", "examples/firmware/", "proofs/Shared/")
