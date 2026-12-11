@@ -1,0 +1,143 @@
+\section{Versioned flooding}
+
+A flood frame contains a tag, an origin in A through Z, a four-byte little-endian version, and up to 32 payload bytes. The origin is separate from the immediate sender. The handler accepts the first valid snapshot, including version zero, and advances thereafter only on a strictly greater version. It installs the new snapshot and returns one broadcast request. Invalid frames, equal versions, and older versions leave state unchanged and emit no request.
+
+The local proof connects decoding, the version gate, and the byte-to-action handler to the Lean specification. The wire checks include exact header bytes and decoding the encoding of a valid snapshot. The history proof characterizes the highest admitted version stored at a node. The strict gate preserves the payload first admitted for that version. If initial snapshots and valid publications assign a unique payload to each version, two nodes holding the same version agree on its payload. They may hold different versions short of complete delivery.
+
+Let \(B_{i,v}(\tau)\) be the number of broadcast requests for version \(v\) made by node \(i\) in a finite trace \(\tau\). Every such request is paired with a strict advance to \(v\). Retained state prevents another strict advance to \(v\). Thus the following holds for a fixed network of \(N\) nodes.
+\[
+ B_{i,v}(\tau)\leq 1 \quad\Longrightarrow\quad
+ \sum_{i=1}^{N} B_{i,v}(\tau)\leq N .
+\]
+The bound includes the publisher's initial request. Delay, loss, duplication, and reordering can change the number of deliveries without violating it. Conditional propagation requires a delivered path of eligible forwards for the highest version. If an intermediate node already advanced to that version, an earlier broadcast can supply the next eligible delivery. All nodes that process that highest version converge under the unique-payload premise. A reboot can erase the state's version watermark, so a persistent watermark or an epoch would require an additional argument. The Rust-linked result appears as \code{rust\_broadcast\_bound} in the Flooding proof library.
+
+\section{Echo}
+
+The start timer at A initiates a single run. A non-root joins on its first valid EXPLORE from a configured neighbor, selects that neighbor as its parent, and explores its other configured neighbors. A duplicate EXPLORE from the selected parent is silent. An EXPLORE across a non-parent edge elicits REJECT. ECHO and REJECT can each discharge one outstanding wait from their immediate sender. Only ECHO records a child. Once the wait set is empty, a non-root requests ECHO to its parent and A reports completion. An EXPLORE frame is \code{[1,0]}. ECHO and REJECT use tags 2 and 3 respectively, followed by the sender byte. There is no run identifier.
+
+The extracted production decision code covers reception, the start and finish predicates, and frame construction. The executable trace model tracks wait sets, parents, and emitted actions. Local trace invariants establish that a joined node keeps its parent, a reply can be consumed only while its peer is pending, and a node emits at most one terminal action. A duplicate across a non-parent edge can still elicit another REJECT. Thus a total-request bound for Echo would need to account for such deliveries separately. The causal model uses a finite sequence of events with fixed symmetric neighbor configuration and fresh initial state. Authenticity means that each receive refers to an earlier send from the named source to the same destination with the same bytes. The model admits arbitrary delay, duplication, and loss. Forged inputs to the local decoder can still be tested, while forged deliveries and traffic from earlier runs are outside the network guarantees.
+
+Each joined non-root has a parent that joined earlier, which prevents cycles and gives a chain to A. Consumption of ECHO implies that the sender chose this recipient as its parent and had completed. The child record corresponds exactly to a consumed ECHO. A's report establishes that A completed. Its actual children supplied ECHO, and the same argument applies down the parent tree. A completed node also has evidence of participation from its configured non-parent neighbors. Together the facts give participation and completion throughout A's configured component.
+\[
+ \mathrm{Complete}_{\tau}(A)
+ \quad\Longrightarrow\quad
+ \forall i\in\mathrm{Reach}_{G}(A),\
+ \mathrm{Joined}_{\tau}(i)\ \land\ \mathrm{Complete}_{\tau}(i).
+\]
+Here \(G\) is the configured graph and \(\tau\) is an authentic finite execution. The rooted-tree and completion arguments use the final state derived from the event list. The checked Rust correspondence replays each local receive and timer with extracted Rust decisions and their Lean action interpretation. The Rust-linked report and service results appear as \code{rust\_network\_report\_sound} and \code{rust\_network\_serviced\_completes} in the Echo proof library \cite{echolean}.
+
+Conditional progress follows by first extending participation along configured links with serviced EXPLORE requests. Completion then follows in reverse join order. Later-joining children can finish first, and their ECHOs and the cross-edge REJECTs resolve the parent waits. An operational sufficient condition is that the finite prefix contains the root start timer and a matching later receive for every wire send it records. The Lean trace examples replay two nodes with the same outward EXPLORE and differ only in whether the leaf's ECHO arrives. When the ECHO is lost, the leaf completes and A remains waiting. Connectivity alone does not guarantee completion for this implementation.
+
+\section{Evaluation and reproduction}
+\subsection{Deterministic traces and mutation checks}
+
+Table~\ref{tab:witnesses} records host regression assertions. The selected inputs are synthetic schedules that exercise proof obligations. They test protocol-visible behavior and virtual time, and supply reproducible evidence for representative event sequences.
+The recorded host check at revision \code{f71ae58} passed the workspace tests, including the protocol regressions below, and built the RISC-V archive. A separate job in the same workflow linked the default Flooding firmware configuration in ESP-IDF. Physical-board trials remain future work \cite{suiterust}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Simulator scenarios and asserted observations.}
+\label{tab:witnesses}
+\begin{tabularx}{\linewidth}{@{}p{0.24\linewidth}YY@{}}
+\toprule
+Scenario & Input schedule & Observation \\
+\midrule
+Flood on three-node line & All deliveries duplicated with 10~ms delay and up to 20~ms added jitter. & Three requests for version 1 and three for version 2. All nodes retain version 2. \\
+Flood with delay and total loss & Older frame delayed on A--B and all traffic lost on B--C. & B retains version 2 and C stays empty. One request for version 1 and two for version 2. \\
+Flood wire validation & Truncation, invalid origin or tag, oversized frame, and a repeat of the maximum version. & Invalid frames are silent. The first maximum-version publication retains its payload. \\
+Echo on triangle & All deliveries duplicated. & A reports once. B and C select A, and neither has a child. \\
+Echo with delayed child & A-to-B EXPLORE duplicated and B--C path delayed. & B stays silent toward A by 1510~ms. By 1600~ms A is complete with child B, and B has child C. \\
+Echo with missing reply & A-to-B EXPLORE duplicated and all B-to-A traffic lost. & B completes and requests one ECHO. A is incomplete at 10{,}000~ms. \\
+Two-phase commit & Coordinator and three participants on a star. Exercise unanimous YES, one NO, and a lost return vote. & All four commit with unanimous YES or abort with one NO under delivery. One missing vote leaves all four undecided at 30{,}000~ms. \\
+Hello & A and B connected with 1~ms link delay. A's startup and follow-up timers are served. & B reports A's greeting at 1001 and 3001~ms. \\
+Leader election & Three-node line, with the endpoints offering equal top priorities. & By 10{,}000~ms all nodes retain C with priority 2. \\
+Flood-and-majority & Three-node line with two YES votes. Separate run with two isolated nodes and opposite votes. & By 15{,}000~ms all three connected nodes decide true. The isolated nodes decide false and true. \\
+AODV-style discovery & Five-node line with duplicated deliveries and E as the destination. & At 2000~ms the routes from A through D point one node closer to E and have hop counts 4, 3, 2, and 1. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The successful CI run checks seven source mutations \cite{suitelean}. The mutations admit an equal Flooding version, elicit a REJECT on a duplicate Echo parent EXPLORE, omit the third vote in two-phase commit, allow a non-A Hello broadcaster, reverse the leader tie break, accept a tied majority, and prefer a longer AODV route at equal sequence number. Fresh extraction makes Lean reject each mutant. The Echo and subsequent jobs also require a host regression to fail on their mutant. The loss scenarios exercise the unchanged code and illustrate conditions on progress or agreement.
+
+\subsection{Elapsed time and cost}
+
+Table~\ref{tab:timings} reports elapsed milestone and branch workflow times \cite{timingrecord}. Preparation ends at the first pushed verification run. Local model work can overlap preparation and other work, and the branch workflow falls within the milestone. Flooding's milestone starts at its first identifiable proof commit. Earlier work and local filesystem or toolchain disruptions lack a reliable start timestamp. The first CI run through green branch took 55~min~19~s, and the interval from the first proof commit to green on \code{main} was 1~h~02~min~04~s \cite{floodbranch,floodmain}. The repository creation and main Rust port commit were 15~min~02~s apart.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Elapsed development milestones for all seven examples, from recorded work start to the first successful branch workflow.}
+\label{tab:timings}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}
+\toprule
+Example & Preparation & Local model & Milestone & Branch CI \\
+\midrule
+Versioned flooding & Unavailable & Unavailable & 55m 24s & 6m 22s \\
+Echo & 1m 11s & \(\approx\)15m & 28m 53s & 5m 29s \\
+Two-phase commit & 1m 14s & \(\approx\)5m 50s & 12m 18s & 3m 24s \\
+Hello & 42s & \(\approx\)2m 25s & 7m 03s & 2m 51s \\
+Leader election & 1m 05s & \(\approx\)2m 50s & 7m 22s & 3m 06s \\
+Flood-and-majority & 56s & \(\approx\)3m 31s & 7m 42s & 2m 37s \\
+AODV-style discovery & 2m 14s & \(\approx\)3m 11s & 11m 26s & 3m 21s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:ci-steps} names the measured steps within the branch workflows. Starting with two-phase commit, CI records Mathlib fetch time separately and can restore the pinned Aeneas build. The earlier linked-check times therefore include more dependency preparation. The five milestones after Echo took 46~min~50~s through green AODV CI. Within AODV, codec proofs took about 6~min~10~s and route guards and cache proofs about 5~min~04~s. Both overlapped network proof work \cite{timingrecord}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Successful branch CI step durations in seconds. Mathlib preparation is included in the linked-check time for the first two examples.}
+\label{tab:ci-steps}
+\begin{tabularx}{\linewidth}{@{}Yrrrrr@{}}
+\toprule
+Example & Extraction & Direct Lean & Mathlib & Linked audit & Mutation \\
+\midrule
+Versioned flooding & 21 & 15 & Included & 310 & 8 \\
+Echo & 18 & 18 & Included & 239 & 23 \\
+Two-phase commit & 24 & 18 & 75 & 11 & 16 \\
+Hello & 21 & 19 & 76 & 9 & 11 \\
+Leader election & 20 & 18 & 75 & 8 & 7 \\
+Flood-and-majority & 21 & 13 & 71 & 9 & 16 \\
+AODV-style discovery & 20 & 24 & 84 & 11 & 25 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Measurements for a full evaluation}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Proposed measurements and experiment designs.}
+\label{tab:measurements}
+\begin{tabularx}{\linewidth}{@{}p{0.21\linewidth}YY@{}}
+\toprule
+Question & Measurements & Experiment design \\
+\midrule
+Verification effort & Minutes per phase, proof code size, warm/cold runner time, and number of selected verification jobs. & Record pins and revision for each case. Compare protocol-specific edits and shared-code changes. \\
+Delivery sensitivity & Completion fraction at a stated cutoff, latency among completed cases, requests, delivered copies, and duplicates. & Run fixed seeds on line, star, cycle, and denser graphs across controlled delay and loss. Keep incomplete runs in the denominator. \\
+Board cost and conformance & Firmware size, RAM, queue drops, radio transmission attempts, receive callbacks, and events accepted by Rust. & Compare identical builds and configured topologies with simulator and hardware logs. Separate virtual and board time. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:measurements} separates behavior at the protocol, runtime, and radio layers. For a reproducible comparison retain raw event logs, topology, seeds, packet schedules, and tool pins. The deterministic witnesses in Table~\ref{tab:witnesses} are suitable for evaluating regression detection. The proposed sweeps and board experiments would address performance and physical delivery.
+
+\medskip
+\noindent\begin{minipage}{\linewidth}
+\paragraph{Reproduce the examples.}
+From the Rust repository root, run the simulator and workspace tests, then the relevant verification target \cite{rustrepo}. Replace \code{flooding} with \code{echo}, \code{two-phase-commit}, \code{hello}, \code{leader-election}, \code{consensus}, or \code{aodv}.
+\begin{verbatim}
+cargo run --locked -p espnow-sim -- flooding
+cargo test --locked --workspace
+bash scripts/verify-protocol flooding
+\end{verbatim}
+The proof commands use Linux, Elan, Rustup, and the pinned tools. The recorded setup uses Lean 4.36.0, Aeneas revision \code{0a8562f}, and Charon's 25 November 2026 Rust nightly. Extraction selects the ESP32-C3 target. The repository pins dependency revisions and release hashes.
+\end{minipage}
+
+\section{Conclusions and deployment obligations}
+
+The seven verification milestones cover different concerns. Hello relates a received greeting to timer and delivery service. AODV-style discovery proves loop freedom for retained route tables. Leader election and flood-and-majority make explicit which inputs a node needs by its local report or decision timer. Two-phase commit shows how a missing vote can block progress even when the recorded decisions satisfy agreement.
+
+The comparison suggests how to choose the next proof interface. The flood's monotonic watermark composes over individual events and yields a request bound independently of how the runtime serves those requests. Echo's completion report is a stronger observation that needs causal information about which sends generated the replies. The runtime-independent design inherited from PyWiSim supports both styles. Keeping the protocol transition reusable lets a new runtime be assessed against its own event and service obligations while preserving the existing theory about the transition.
+
+The C adapter, FFI glue, queue capacity, timer service, and physical radio behavior still need validation at the deployment boundary. For example, the adapter uses nonblocking queue insertion for receive and timer events and can drop an event when the queue is full. In Echo the Rust wrapper's state-set updates and dispatch are covered by simulator regressions, and the replay reflects the extracted decisions and their specified effects. Extending the claims to repeated runs with delayed old packets needs a protocol identity or epoch. Reboot recovery for two-phase commit also needs a durable record of votes and decisions.

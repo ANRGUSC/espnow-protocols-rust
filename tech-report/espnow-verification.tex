@@ -1,0 +1,126 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[top=.80in,bottom=.85in,left=.95in,right=.95in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx}
+\usepackage[hidelinks,pdfusetitle]{hyperref}
+\usepackage{microtype}
+\hypersetup{pdfsubject={Technical report}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\ESP}{ESP-NOW}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\setlength{\emergencystretch}{2em}
+\setlength{\textfloatsep}{14pt plus 3pt minus 3pt}
+\setlength{\intextsep}{10pt plus 2pt minus 2pt}
+
+\title{Formally Verified Network and Distributed System Protocols for ESP32-Based Multi-Hop Wireless Networks}
+\author{}
+\date{\textsc{Technical Report}\enspace\textbullet\enspace 10 December 2026}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+We present a Rust implementation and formal verification workflow for seven wireless protocol examples running over \ESP{}. The architecture follows a lineage from PyWiSim through a C/ESP-IDF port to reusable Rust libraries. An event-and-action interface separates each node's decisions from transport, timers, and scheduling. The same libraries run in a multi-device host simulator and in ESP32-C3 firmware through the existing C radio adapter. Charon and Aeneas translate selected production Rust decisions into Lean, where correspondence proofs connect local behavior to network theorems. We compare checked properties, simulator regressions, and verification timings across all seven examples. Versioned flooding bounds requests to broadcast one version in a fixed network. Echo's root completion report certifies component-wide completion under authentic delivery. We identify the deployment questions that require measurements on physical radios.
+\end{abstract}
+
+\section{Introduction}
+Multi-hop wireless protocols have to decide what to relay, when to discard duplicate traffic, and when to tell the application that a distributed operation has finished. A local request to transmit, an indication of MAC-layer success, and receipt by a destination protocol are distinct events. The ESP-IDF guide explicitly allows MAC-layer success without application delivery \cite{espressif}. This distinction determines what a useful theorem can guarantee and what an experiment should count.
+
+Our starting point was the protocol/runtime separation in the PyWiSim teaching simulator \cite{pywisim}. The C project \code{ANRGUSC/espnow-protocols} carried that interface to ESP32-C3 radios \cite{crepo}. We created \code{ANRGUSC/espnow-protocols-rust} as a sibling, ported the protocol suite and shared protocol-facing API to Rust, and retained the C radio adapter \cite{rustrepo}. This preserves a narrow hardware boundary while allowing host simulation and verification of code used in the firmware build.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A Rust implementation of seven examples and a protocol API that separates one node's state and decisions from radio transport, timers, and the event scheduler.
+\item A method for choosing verification targets from the decisions an application makes based on protocol outputs, with explicit fault assumptions and small tests that challenge the intended claims.
+\item A Rust-to-Lean verification workflow with independent specifications, local correspondence, and proofs about finite executions for seven protocols. Versioned flooding and Echo illustrate how the required network invariants differ.
+\item Simulator traces and source-mutation checks that exercise the verified paths, with per-protocol continuous integration and recorded timing boundaries.
+\end{enumerate}
+
+\section{Related work}
+Chang's Echo algorithms use outward messages and return signals to organize operations on general graphs \cite{chang}. Dijkstra and Scholten develop termination detection for diffusing computations \cite{ds}. Our Echo case study asks what one implementation's completion report certifies when neighbors can receive duplicates or fail to receive the only reply.
+
+Khanchuea and Siripokarpirom use \ESP{} for multi-hop sensor transport in a building-automation gateway \cite{espgateway}. Becker et al.\ measure link delays and delivery ratios under controlled and outdoor conditions \cite{espfield}. Such results inform which delivery schedules are useful to test. The guarantees studied here concern application state and software requests under explicit delivery assumptions.
+
+The Algebra for Wireless Networks models wireless mesh protocols, including AODV \cite{awn}. Bourke, van Glabbeek, and H\"ofner mechanized a loop-freedom result for untimed AODV in Isabelle/HOL \cite{aodvproof}. Our route-discovery example has its own state and wire format, with a Lean proof for its modeled advertisement histories. Verdi and IronFleet illustrate how explicit network semantics and refinement can support implementation-level verification of distributed systems \cite{verdi,ironfleet}. Our examples focus on small embedded protocol transitions, where fixed-width wire fields, volatile state, and driver queues shape the proof boundary.
+
+Charon makes Rust compiler information available to analysis tools. Aeneas uses it to translate suitable Rust programs into a functional representation \cite{charon,aeneas}. We use its Lean backend and Lean's proof kernel \cite{lean}. The application-specific work lies in identifying the expected behavior, relating generated definitions to that behavior, and proving the invariants that make local guarantees meaningful at network scale.
+
+\section{Architecture lineage and Rust port}
+\paragraph{PyWiSim.} The Python \code{Node} API gives protocol authors an \code{on\_receive} callback and operations for unicast, broadcast, and scheduling. \code{EventLoop} advances simulated time and \code{WirelessNetwork} decides which simulated deliveries occur. The same node interface is used by its optional mobility and encounter settings. Routing, voting, and forwarding decisions remain in the example code \cite{pywisim}.
+
+\paragraph{C/ESP-IDF.} The C port translates this design into \code{wisim}, a small API for communication and timed callbacks on real ESP32-C3 radios. Node IDs are mapped from board MAC addresses and the adapter handles ESP-NOW configuration and dispatch. The C suite includes a Hello smoke test in addition to six examples adapted from PyWiSim. Its hardware runtime replaces simulated delivery with actual radio and queue behavior \cite{crepo}.
+
+\paragraph{Rust.} The Rust protocol instance owns one node's state and reacts to a start, timer, local request, or received frame event. The transition requests actions such as sending a packet, setting a timer, or reporting an outcome. The host simulator and the firmware adapter both consume that interface. The Rust firmware links a target-specific static library and the C radio component. Its initial target is \code{riscv32imc-unknown-none-elf}. The vendored C adapter comes from \code{cb558a3}, with startup sequencing adjusted so the dispatcher queue exists before receive callbacks are registered. The Rust port introduces versioned flood frames and an explicit Echo cross-edge rejection message.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Boundaries of the Rust workspace.}
+\label{tab:architecture}
+\begin{tabularx}{\linewidth}{@{}p{0.25\linewidth}Y@{}}
+\toprule
+Component & Responsibility \\
+\midrule
+\code{protocol-api/} & Shared \code{no\_std} node identifiers, events, actions, and protocol trait. \\
+\code{protocols/} & Hello, versioned flooding, Echo, AODV-style route discovery, flood-and-majority, leader election, and two-phase commit. \\
+\code{sim/} & Deterministic discrete-event execution with directed links, loss, duplication, delay, and jitter. \\
+\code{espnow/} & Rust FFI boundary and retained C \code{wisim} implementation for radio and dispatch. \\
+\code{examples/firmware/} & ESP-IDF entry point, peer configuration, and selection of the Rust protocol per build. \\
+\code{proofs/} & Specifications, source-extraction entry points, correspondence, network theorems, and axiom audits. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Decoupling narrows the question at each layer. We can describe one node's behavior as a transition
+\[
+\delta : \mathrm{State}\times\mathrm{Event}
+       \longrightarrow \mathrm{State}\times\mathrm{Action}^{*}.
+\]
+The ordered actions are requests. The runtime decides how to schedule their possible effects. To verify a decoder or state transition we quantify over bytes and local state without modeling a radio callback. To verify a network property we compose those transitions under an explicit delivery model. To test an adverse run we choose an event schedule for the same Rust libraries. Aeneas targets the pure decision boundary inside the production handler. Firmware FFI and radio services have their own obligations.
+
+In the Rust simulator, each broadcast request is recorded once. The runtime can schedule zero, one, or several deliveries per neighbor, independently of that request count. Directed links let us, for example, deliver the outward leg of Echo and lose the return leg. Virtual timestamps establish event order and reproducibility.
+
+\section{Selecting and proving theorems}
+\subsection{From service intent to ranked targets}
+We start with an inspected revision, protocol mode, and observable operation. We trace the implementation from input through local state, timers, and queues to the relevant request or report. We recover intent from the design, acceptance examples, related algorithms, and maintainer review. Candidate properties cover validity, agreement, ordering, progress, cost, and recovery. Each shortlisted property states the scope of one run or version, the relevant observers, and which faults, delivery assumptions, and state retention matter. A successful witness and a small counterexample or source mutation challenge the claim. The shortlist prioritizes consequences that an application would rely on and records where in the production code to attach a proof.
+
+For example, a tight bound on the number of flood requests allows a run in which none arrive. Its conditional propagation result therefore has a separate delivery premise. In Echo, relation to the chosen parent determines whether a duplicate EXPLORE may elicit a reply. That local decision is distinct from the network claim that a report at A certifies completion throughout its configured component.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Checked properties and proof scope for all seven examples.}
+\label{tab:targets}
+\begin{tabularx}{\linewidth}{@{}p{0.19\linewidth}YY@{}}
+\toprule
+Example & Local behavior & Execution property and conditions \\
+\midrule
+Versioned flooding & Exact framing and strict version advance. The stored version is the maximum admitted so far. & At most \(N\) requests per version with a fixed population of \(N\) nodes and retained state. Convergence requires delivery of the highest version to each node and a unique payload for that version. \\
+Echo & Exact frame decisions, stable parent, one consumption per wait, and at most one terminal action. & With fixed symmetric neighbors and a fresh authentic execution, parents lead to A and the root report certifies component-wide completion. Completion follows when all required sends are served. \\
+Two-phase commit & Each configured participant fills one vote slot. Commit requires all YES votes. & Recorded decisions agree in a fresh authentic transaction. Serviced delivery suffices for completion. A missing vote can block it. \\
+Hello & Exact 17-byte output, frame gate, and one authorized broadcaster and successor timer. & Exact one-shot timer service gives the periodic schedule. Authentic delivery links a receipt to an earlier A broadcast. \\
+Leader election & Decode and rank candidates by priority then origin. Forward the first candidate per origin. & With fixed authentic candidates, nodes that accept the global maximum retain the same leader. The candidates seen by report time determine the reported leader. \\
+Flood-and-majority & Count the first ballot per origin. The first deciding timer latches a strict majority and breaks ties to false. & Matching authentic origin sets at the decision events give agreement. Isolated nodes can disagree. \\
+AODV-style discovery & Exact request and reply codecs, bounded hop increments, cache suppression while a key is retained, and fresher or shorter route preference. & For a fixed destination, next hops strictly improve route rank over authentic advertisement histories with retained tables. A concrete line schedule yields a route. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Verification chain}
+We handwrite the Lean specification and extract the selected production Rust with Charon and Aeneas at the board target. The correspondence proof relates extracted results to the specification for the relevant inputs. Local invariants and trace refinement then lift the correspondence to network behavior. A model theorem describes what follows from transition semantics and execution premises. The local correspondence and trace refinement supply the link to Rust. Regeneration in CI ensures that the proof sees the current Rust translation.
+
+We used coding agents to help inspect the source, propose and challenge theorem statements, develop independent proof obligations in parallel, and diagnose failed checks. The evidence for the results is the checked Lean declarations, the audited translation and axioms, and recorded regression outcomes. The milestone times measure elapsed development in this workflow, including parallel work and tool waits.
+
+\begin{figure}[htbp]
+\centering\small
+\begin{tabular}{c@{\enspace}c@{\enspace}c}
+Production Rust & $\xrightarrow{\text{Charon, Aeneas}}$ & Generated Lean decision \\
+Independent specification & $\xleftarrow{\text{checked correspondence}}$ & Extracted execution \\
+Local correctness & $\xrightarrow{\text{trace invariant}}$ & Network theorem
+\end{tabular}
+\caption{The proof chain from production Rust to an independent specification and network theorem.}
+\label{fig:chain}
+\end{figure}
+
+CI re-extracts with pinned tools, rejects incomplete definitions, builds the affected proof library, and audits the transitive axioms of public theorems. The audit allows Lean's standard \code{propext}, \code{Classical.choice}, and \code{Quot.sound} where used. An Echo-only change selects Echo and a Flooding-only change selects Flooding. Shared code or toolchain changes select all seven jobs. A production-source mutation tests that changing a relevant Rust decision changes what Lean checks. Each negative control checks for the expected proof failure. The approach trusts the semantics of the translated code and the boundary between the extracted decision and its production wrapper. All seven proof jobs passed at revision \code{f71ae58} \cite{suitelean}.
+
+\input{results}
+\input{references}
+\end{document}
