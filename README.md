@@ -102,3 +102,7 @@ These are single-run teaching protocols. Vote collection can disagree under loss
 ## License
 
 [PolyForm Noncommercial 1.0.0](LICENSE), matching the C repository.
+
+## Contributing
+
+We welcome contributions, including AI-assisted work. See [CONTRIBUTING.md](CONTRIBUTING.md) for project-specific starting points and review guidelines.
