@@ -101,7 +101,7 @@ These are single-run teaching protocols. Vote collection can disagree under loss
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE), matching the C repository.
+[BSD 3-Clause License](LICENSE).
 
 ## Contributing
 
