@@ -86,28 +86,33 @@ impl FromIterator<NodeId> for NodeSet {
 pub type TimerId = u8;
 
 #[derive(Clone, Copy, Debug)]
-pub enum Event<'a> {
+pub enum Event<'a, I = NodeId> {
     Start,
-    Receive { from: NodeId, bytes: &'a [u8] },
+    Receive { from: I, bytes: &'a [u8] },
     Timer(TimerId),
     Local(&'a [u8]),
 }
 
 #[derive(Clone, Copy, Debug)]
-pub enum Action<'a> {
+pub enum Action<'a, I = NodeId> {
     Broadcast(&'a [u8]),
-    Unicast { to: NodeId, bytes: &'a [u8] },
+    Unicast { to: I, bytes: &'a [u8] },
     SetTimer { after_ms: u32, id: TimerId },
     Report(fmt::Arguments<'a>),
 }
 
 /// Runs one node's transition. The runtime consumes action data before the
 /// callback returns and delivers subsequent events outside this transition.
-pub trait Protocol {
-    fn on_event(&mut self, event: Event<'_>, emit: &mut dyn FnMut(Action<'_>));
+pub trait Protocol<I = NodeId> {
+    fn on_event(&mut self, event: Event<'_, I>, emit: &mut dyn FnMut(Action<'_, I>));
 
     /// Dispatch with the runtime's monotonic clock in milliseconds.
-    fn on_timed_event(&mut self, _now_ms: u64, event: Event<'_>, emit: &mut dyn FnMut(Action<'_>)) {
+    fn on_timed_event(
+        &mut self,
+        _now_ms: u64,
+        event: Event<'_, I>,
+        emit: &mut dyn FnMut(Action<'_, I>),
+    ) {
         self.on_event(event, emit);
     }
 }

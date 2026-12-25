@@ -79,16 +79,11 @@ theorem rust_decode_correct (bytes : Slice U8) :
   by_cases hlength : tail.length ≤ 32
   · have hmax : ¬ 38 < tail.length + 1 + 1 + 1 + 1 + 1 + 1 := by omega
     have hmax' : ¬ 38 ≤ tail.length + 1 + 1 + 1 + 1 + 1 := by omega
-    have hlo' : origin.val < 65 ↔ ¬ 65 ≤ origin.val := by omega
-    have hhi' : 90 < origin.val ↔ ¬ origin.val ≤ 90 := by omega
     by_cases htag : tag.val = 2 <;>
-      by_cases hlo : 65 ≤ origin.val <;>
-      by_cases hhi : origin.val ≤ 90 <;>
       simp [Generated.wire.decode, Bind.bind, Pure.pure, Wire.decode, Wire.Snapshot.Valid,
         core.slice.index.Slice.index, core.slice.index.SliceIndexRangeFromUsizeSlice,
         core.slice.index.SliceIndexRangeFromUsizeSlice.index, modelSnapshot, modelBytes,
-        modelFromLE, Slice.drop, lift, h, hmin, hprefix, hmax, hmax', hlength, htag,
-        hlo', hhi', hlo, hhi]
+        modelFromLE, Slice.drop, lift, h, hmin, hprefix, hmax, hmax', hlength, htag]
   · have hmax : 38 < tail.length + 1 + 1 + 1 + 1 + 1 + 1 := by omega
     have hmax' : 38 ≤ tail.length + 1 + 1 + 1 + 1 + 1 := by omega
     simp [Generated.wire.decode, Bind.bind, Pure.pure, Wire.decode, Wire.Snapshot.Valid,

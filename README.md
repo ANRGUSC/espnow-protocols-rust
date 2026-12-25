@@ -80,6 +80,34 @@ The [cross-language cohort](docs/cohort/conformance.md) adds `coap-confirmable`,
 
 The simulator records one broadcast request per protocol action. Each such request can produce zero or more packet deliveries. The versioned flood has one version stream shared across publishers. A valid newer version replaces the stored value, and equal or older versions are ignored. The simulator and firmware use the same decoder and Rust transition.
 
+### Flooding with up to 256 logical nodes
+
+Use `flooding::ByteFlood` and `ByteUpdate::decode` for numeric IDs 0 through 255.
+Both endpoints are ordinary IDs. Broadcast is a separate action. The following
+host example creates a directed 256-node line:
+
+```rust
+use espnow_sim::{Link, Simulator};
+use flooding::ByteFlood;
+
+let mut sim = Simulator::<ByteFlood, u8>::new(7);
+for id in 0..=255 {
+    sim.add_node(id, ByteFlood::new(id));
+}
+for id in 0..255 {
+    sim.set_link(id, id + 1, Some(Link::default()));
+}
+sim.run_until(1500);
+assert_eq!(sim.node(255).unwrap().current().unwrap().0, 1);
+```
+
+The demo publisher is node 0 in byte mode. Use `Event<'_, u8>` and
+`Action<'_, u8>` for a custom runtime. Use one identity convention throughout
+a run. The origin byte is literal (65 is ASCII A), with no wire layout change.
+The existing `Flood` and `Update` APIs still require A–Z and the board demo
+still starts at A. This change does not expand the physical board table or
+other protocols. Run `cargo test -p espnow-sim --test flood_bytes` for coverage.
+
 ## Build and flash an ESP32-C3
 
 1. Activate an ESP-IDF 5.x toolchain and install the Rust target with `rustup target add riscv32imc-unknown-none-elf`.

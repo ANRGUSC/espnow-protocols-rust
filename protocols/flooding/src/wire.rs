@@ -28,7 +28,7 @@ pub fn decode(bytes: &[u8]) -> Option<Snapshot<'_>> {
         return None;
     }
     let origin = bytes[1];
-    if bytes[0] != UPDATE || origin < b'A' || origin > b'Z' {
+    if bytes[0] != UPDATE {
         return None;
     }
     Some(Snapshot {
