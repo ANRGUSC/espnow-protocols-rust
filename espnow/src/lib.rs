@@ -61,13 +61,13 @@ pub struct Board {
 
 impl Board {
     fn read() -> Option<Self> {
-        let id = NodeId::from_byte(unsafe { wisim_self() }.to_ne_bytes()[0])?;
+        let id = NodeId::from_letter(unsafe { wisim_self() }.to_ne_bytes()[0])?;
         let mut peers = [0; NodeId::COUNT];
         // The C helper writes at most the supplied capacity.
         let count = unsafe { wisim_rust_peers(peers.as_mut_ptr(), peers.len()) };
         let peers = peers[..count]
             .iter()
-            .filter_map(|&byte| NodeId::from_byte(byte))
+            .filter_map(|&byte| NodeId::from_letter(byte))
             .collect();
         Some(Self {
             id,
@@ -118,7 +118,7 @@ impl<P: Protocol + Send> Runner<P> {
         if bytes.is_null() || !(1..=MAX_PACKET_LEN).contains(&len) {
             return;
         }
-        if let Some(from) = NodeId::from_byte(from.to_ne_bytes()[0]) {
+        if let Some(from) = NodeId::from_letter(from.to_ne_bytes()[0]) {
             let bytes = unsafe { core::slice::from_raw_parts(bytes, len) };
             unsafe { self.dispatch(Event::Receive { from, bytes }) };
         }

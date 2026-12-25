@@ -51,7 +51,7 @@ impl RingNode {
             id == NodeId::A,
             3,
             3,
-            (id.byte() - b'A') as u16 % 3,
+            id.index() as u16 % 3,
             true,
         )
         .unwrap()

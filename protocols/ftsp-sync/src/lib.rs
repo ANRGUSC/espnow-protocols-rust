@@ -85,7 +85,7 @@ impl SyncNode {
         ppm: i64,
         holdover: i64,
     ) -> Option<Self> {
-        if peers.len() > 8
+        if peers.len() >= NodeId::COUNT
             || peers.contains(&id)
             || !(0..=MAX_TICK).contains(&offset)
             || !(-100_000..=100_000).contains(&ppm)

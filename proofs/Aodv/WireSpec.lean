@@ -17,10 +17,10 @@ structure Reply where
   hops : Nat
   deriving DecidableEq, Repr
 
-def validNode (node : Nat) : Prop := 65 ≤ node ∧ node ≤ 90
+def validNode (node : Nat) : Prop := node < 256
 
 instance (node : Nat) : Decidable (validNode node) :=
-  inferInstanceAs (Decidable (65 ≤ node ∧ node ≤ 90))
+  inferInstanceAs (Decidable (node < 256))
 
 def littleEndian (low high : Nat) : Nat := low + 256 * high
 

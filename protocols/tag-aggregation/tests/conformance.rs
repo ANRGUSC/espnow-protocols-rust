@@ -41,7 +41,7 @@ fn decode(frame: &Value) -> Option<Aggregate> {
     Some(Aggregate {
         epoch: u32::try_from(frame["epoch"].as_u64()?).ok()?,
         sum: i32::try_from(frame["sum"].as_i64()?).ok()?,
-        count: u8::try_from(frame["count"].as_u64()?).ok()?,
+        count: u16::try_from(frame["count"].as_u64()?).ok()?,
     })
 }
 

@@ -2,7 +2,7 @@
 
 use crate::score_guard::improves;
 
-pub const NODES: usize = 26;
+pub const NODES: usize = 256;
 
 pub fn link_score(local: u8, advertised: u8, penalty: u8, etx: u16, rate: u8) -> i64 {
     (100 * (local as i64 - advertised as i64) - penalty as i64 * etx as i64) * rate as i64

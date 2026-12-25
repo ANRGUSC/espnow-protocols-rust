@@ -25,10 +25,10 @@ def allows (node destination : Nat) (old : Option Rank) (offered : Rank) : Bool 
 def extend (rank : Rank) : Rank := {rank with hops := rank.hops + 1}
 
 def requestHops (node origin destination hops : Nat) : Option Nat :=
-  if origin = node ∨ origin = destination ∨ 25 ≤ hops then none else some (hops + 1)
+  if origin = node ∨ origin = destination ∨ 255 ≤ hops then none else some (hops + 1)
 
 def replyHops (node origin destination hops : Nat) : Option Nat :=
-  if destination = node ∨ destination = origin ∨ 25 ≤ hops then none else some (hops + 1)
+  if destination = node ∨ destination = origin ∨ 255 ≤ hops then none else some (hops + 1)
 
 theorem better_irrefl (a : Rank) : ¬ better a a := by
   unfold better
@@ -82,9 +82,9 @@ theorem rejects_keeps_better {node destination : Nat} {current offered : Rank}
 
 theorem request_hops_exact {node origin destination hops next : Nat} :
     requestHops node origin destination hops = some next ↔
-      origin ≠ node ∧ origin ≠ destination ∧ hops < 25 ∧ next = hops + 1 := by
+      origin ≠ node ∧ origin ≠ destination ∧ hops < 255 ∧ next = hops + 1 := by
   unfold requestHops
-  by_cases guard : origin = node ∨ origin = destination ∨ 25 ≤ hops
+  by_cases guard : origin = node ∨ origin = destination ∨ 255 ≤ hops
   · simp [guard]
     omega
   · simp only [not_or] at guard
@@ -92,9 +92,9 @@ theorem request_hops_exact {node origin destination hops next : Nat} :
 
 theorem reply_hops_exact {node origin destination hops next : Nat} :
     replyHops node origin destination hops = some next ↔
-      destination ≠ node ∧ destination ≠ origin ∧ hops < 25 ∧ next = hops + 1 := by
+      destination ≠ node ∧ destination ≠ origin ∧ hops < 255 ∧ next = hops + 1 := by
   unfold replyHops
-  by_cases guard : destination = node ∨ destination = origin ∨ 25 ≤ hops
+  by_cases guard : destination = node ∨ destination = origin ∨ 255 ≤ hops
   · simp [guard]
     omega
   · simp only [not_or] at guard

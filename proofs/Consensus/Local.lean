@@ -24,14 +24,13 @@ theorem rust_decode_correct (bytes : Slice U8) :
   generalize h : bytes.val = raw
   rcases raw with _ | ⟨tag, _ | ⟨origin, _ | ⟨value, _ | ⟨extra, tail⟩⟩⟩⟩
   all_goals simp [Generated.transition.decode, h, bind_ok, Pure.pure, decode]
+  have bound : origin.val < 256 := origin.bv.isLt
   by_cases tagOK : tag.val = 1
-  · by_cases valid : 65 ≤ origin.val ∧ origin.val ≤ 90 ∧ value.val ≤ 1
-    · have originLow : ¬ origin.val < 65 := by omega
-      have originHigh : ¬ 90 < origin.val := by omega
-      have invalidValue : ¬ 1 < value.val := by omega
-      simp [tagOK, valid, originLow, originHigh, invalidValue, ballotOf]
-    · have bad : origin.val < 65 ∨ 90 < origin.val ∨ 1 < value.val := by omega
-      rcases bad with bad | bad | bad <;> simp [tagOK, valid, bad]
+  · by_cases valid : value.val ≤ 1
+    · have good : ¬ 1 < value.val := by omega
+      simp [tagOK, bound, valid, good, ballotOf]
+    · have bad : 1 < value.val := by omega
+      simp [tagOK, bound, valid, bad]
   · simp [tagOK]
 
 theorem rust_accepts_correct (already : Bool) :

@@ -285,7 +285,7 @@
       "id": "candidate-wire",
       "title": "Candidate wire format",
       "theorem": "LeaderElection.rust_decode_correct",
-      "statement": "The extracted decoder returns exactly the specification’s result for every byte slice. A candidate is a three-byte tag-1 frame with origin A–Z and priority 1–100.",
+      "statement": "The extracted decoder returns exactly the specification’s result for every byte slice. A candidate is a three-byte tag-1 frame with origin 0–255 and priority 1–100.",
       "property": "Encoding",
       "scope": "Local",
       "quantifies": "Every Rust byte slice.",

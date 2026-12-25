@@ -350,7 +350,7 @@
       "id": "ballot-wire",
       "title": "Ballot wire format",
       "theorem": "Consensus.rust_decode_correct",
-      "statement": "The extracted decoder matches the specification on every byte slice. It accepts exactly three bytes with tag 1, origin A–Z and a vote byte of 0 or 1.",
+      "statement": "The extracted decoder matches the specification on every byte slice. It accepts exactly three bytes with tag 1, origin 0–255 and a vote byte of 0 or 1.",
       "property": "Encoding",
       "scope": "Local",
       "quantifies": "Every Rust byte slice.",

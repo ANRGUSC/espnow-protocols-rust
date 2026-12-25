@@ -25,18 +25,17 @@ theorem rust_decode_correct (bytes : Slice U8) :
   generalize h : bytes.val = raw
   rcases raw with _ | ⟨tag, _ | ⟨origin, _ | ⟨priority, _ | ⟨extra, tail⟩⟩⟩⟩
   all_goals simp [Generated.transition.decode, h, bind_ok, Pure.pure, decode]
+  have bound : origin.val < 256 := origin.bv.isLt
   by_cases tagOK : tag.val = 1
   · by_cases valid : Valid ⟨origin.val, priority.val⟩
-    · have bounds : 65 ≤ origin.val ∧ origin.val ≤ 90 ∧ 1 ≤ priority.val ∧ priority.val ≤ 100 := valid
-      have originLow : ¬ origin.val < 65 := by omega
-      have originHigh : ¬ 90 < origin.val := by omega
+    · have bounds : origin.val < 256 ∧ 1 ≤ priority.val ∧ priority.val ≤ 100 := valid
       have priorityLow : priority.val ≠ 0 := by omega
       have priorityHigh : ¬ 100 < priority.val := by omega
-      simp [tagOK, valid, originLow, originHigh, priorityLow, priorityHigh, candidateOf]
-    · have bad : origin.val < 65 ∨ 90 < origin.val ∨ priority.val = 0 ∨ 100 < priority.val := by
-        change ¬ (65 ≤ origin.val ∧ origin.val ≤ 90 ∧ 1 ≤ priority.val ∧ priority.val ≤ 100) at valid
+      simp [tagOK, valid, priorityLow, priorityHigh, candidateOf]
+    · have bad : priority.val = 0 ∨ 100 < priority.val := by
+        change ¬ (origin.val < 256 ∧ 1 ≤ priority.val ∧ priority.val ≤ 100) at valid
         omega
-      rcases bad with bad | bad | bad | bad <;> simp [tagOK, valid, bad] <;> simp [Valid]
+      rcases bad with bad | bad <;> simp [tagOK, valid, bad] <;> simp [Valid, bound]
   · simp [tagOK]
 
 theorem rust_promotes_correct (best incoming : RustCandidate) :

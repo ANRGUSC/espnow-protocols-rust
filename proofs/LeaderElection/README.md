@@ -4,7 +4,7 @@ The baseline is `aebf5ca`, the leader election simulator and the ESP32-C3 build 
 
 | Priority | Claim | Challenge |
 | --- | --- | --- |
-| 1. Input and local update | Only a three-byte tagged candidate with uppercase origin and priority 1 through 100 is accepted by the decoder. First-seen candidates are forwarded, and a new candidate replaces the best exactly when its priority is greater or its equal priority has a greater origin. | The Rust and Lean negative controls reverse the origin tie break. Invalid flags and an attempted conflicting duplicate exercise the other gates. |
+| 1. Input and local update | Only a three-byte tagged candidate with a byte origin and priority 1 through 100 is accepted by the decoder. First-seen candidates are forwarded, and a new candidate replaces the best exactly when its priority is greater or its equal priority has a greater origin. | The Rust and Lean negative controls reverse the origin tie break. Invalid flags and an attempted conflicting duplicate exercise the other gates. |
 | 2. Finite histories | After any prefix, the stored candidate is the lexicographic maximum of the initial candidate and all accepted frames. A node forwards a given origin at most once during the run. | A low candidate can arrive after a high one, and an origin can appear multiple times in different orders. |
 | 3. Network agreement and loss | If a single fresh run has one fixed authentic candidate per origin, nodes that include the global maximum agree on it. Nodes with the same authentic candidate set also agree. | If the two candidates are isolated at report time, each node can report itself. Equal priorities alone do not cause a split when both candidates have been received. |
 

@@ -45,7 +45,7 @@ fn replays_diamond_and_queue_cases() {
 #[test]
 fn score_uses_signed_64_bits_and_selection_prefers_lowest_equal_origin() {
     assert_eq!(link_score(0, 16, 255, 40_000, 255), -2_601_408_000);
-    let mut scores = [None; 26];
+    let mut scores = [None; 256];
     scores[1] = Some(1);
     scores[2] = Some(1);
     assert_eq!(maximum_positive(&scores), Some(1));

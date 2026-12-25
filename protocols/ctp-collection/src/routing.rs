@@ -1,7 +1,7 @@
 //! Selection over already validated and fresh neighbor ranks.
 
 pub use crate::rank_guard::{decreasing, MAX_RANK};
-pub const NODES: usize = 26;
+pub const NODES: usize = 256;
 
 pub fn path_rank(advertised: u16, link: u16) -> Option<u16> {
     let total = advertised as u32 + link as u32;

@@ -110,7 +110,7 @@ fn c_compatible_wire_at_full_capacity() {
     assert_eq!(Summary::decode(&frame[..frame.len() - 1]), None);
     let full = Summary::new(65535, &[u32::MAX; 26]).unwrap();
     assert_eq!(full.encode(&mut buffer).len(), 108);
-    assert_eq!(Summary::decode(&buffer), Some(full));
+    assert_eq!(Summary::decode(&buffer[..108]), Some(full));
 }
 
 #[test]

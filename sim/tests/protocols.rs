@@ -102,7 +102,7 @@ fn flood_rejects_invalid_wire_and_preserves_first_value_for_a_version() {
     let mut node = Flood::new(B);
     for bytes in [
         &[2, b'A', 1, 0][..],
-        &[2, 0, 1, 0, 0, 0],
+        &[2, 0, 1, 0, 0],
         &[1, b'A', 1, 0, 0, 0],
         &[2; 39],
     ] {

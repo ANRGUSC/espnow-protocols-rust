@@ -41,7 +41,7 @@ pub struct PushSum {
 
 impl PushSum {
     pub fn new(id: NodeId, peers: &[NodeId], sum: u32, weight: u32) -> Option<Self> {
-        (peers.len() <= 8
+        (peers.len() < NodeId::COUNT
             && !peers.contains(&id)
             && sum <= transition::MAX_MASS
             && (1..=transition::MAX_MASS).contains(&weight))

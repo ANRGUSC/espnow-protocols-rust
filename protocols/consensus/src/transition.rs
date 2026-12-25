@@ -14,7 +14,7 @@ pub fn decode(bytes: &[u8]) -> Option<Ballot> {
     }
     let origin = bytes[1];
     let value = bytes[2];
-    if origin < b'A' || origin > b'Z' || value > 1 {
+    if value > 1 {
         return None;
     }
     Some(Ballot {

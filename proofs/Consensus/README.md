@@ -4,7 +4,7 @@ The baseline is `3518280`, with the `consensus` simulator demo and `-D PROTOCOL=
 
 | Priority | Claim | Challenge |
 | --- | --- | --- |
-| 1. Local vote and arithmetic correctness | The decoder accepts precisely a three-byte tag-1 frame with uppercase origin and a binary vote. An already-recorded origin never supplies another vote. The extracted strict-majority test is equivalent to doubling the YES count and comparing it to the total, including the false result on a tie. | The tie-accepting mutation must break the Rust regression and fresh Lean proof. |
+| 1. Local vote and arithmetic correctness | The decoder accepts precisely a three-byte tag-1 frame with a byte origin and a binary vote. An already-recorded origin never supplies another vote. The extracted strict-majority test is equivalent to doubling the YES count and comparing it to the total, including the false result on a tie. | The tie-accepting mutation must break the Rust regression and fresh Lean proof. |
 | 2. Decision history | A node forwards any given origin at most once in a fresh run. The decision timer uses the votes already stored at that event. Later receives can be forwarded and can change the live tally, while a recorded decision persists. | Deliver an equal split before the timer and an extra YES after it. The final tally is YES while the stored decision is false. |
 | 3. Conditional agreement | Two nodes that use the same authentic set of vote origins at their first deciding timers agree. Each origin has one fixed vote per run. | Two isolated nodes with opposite own votes can decide differently. Receives after the timer cannot establish agreement retroactively. |
 

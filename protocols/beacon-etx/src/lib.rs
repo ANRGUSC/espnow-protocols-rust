@@ -8,7 +8,7 @@ pub mod window;
 use window::{expected, in_window, window_after};
 
 const TAG: u8 = 0xe1;
-pub const MAX_PEERS: u8 = 8;
+pub const MAX_PEERS: u8 = u8::MAX;
 pub const DEFAULT_TTL_MS: u32 = 25_000;
 pub const PULSE: u8 = 0;
 pub const PULSE_MS: u32 = 1_000;
@@ -53,7 +53,7 @@ pub fn advance(sequence: &mut Option<u16>) -> Option<u16> {
 }
 
 pub fn node_at(index: usize) -> NodeId {
-    NodeId::letter(b'A' + index as u8)
+    NodeId::from_index(index)
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -110,8 +110,7 @@ pub struct Estimator {
 
 impl Estimator {
     pub fn new(id: NodeId, epoch: u16, ttl: u32, capacity: u8) -> Option<Self> {
-        if epoch == 0 || ttl == 0 || ttl > i32::MAX as u32 || capacity == 0 || capacity > MAX_PEERS
-        {
+        if epoch == 0 || ttl == 0 || ttl > i32::MAX as u32 || capacity == 0 {
             return None;
         }
         Some(Self {
@@ -277,8 +276,7 @@ fn beacon_mark(own: NodeId, sender: NodeId, raw: &[u8]) -> Option<Mark> {
         return None;
     }
     for report in raw[7..].chunks_exact(6) {
-        if NodeId::from_byte(report[0]).is_none()
-            || report[0] == sender.byte()
+        if report[0] == sender.byte()
             || read_u16(report, 1) == 0
             || report[5] > expected(read_u16(report, 3))
         {

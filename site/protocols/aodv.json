@@ -239,7 +239,7 @@
       "scope": "Local",
       "quantifies": "Every byte slice supplied to the decoders.",
       "assumptions": [
-        "RREQ has eight bytes; RREP six. Node IDs are uppercase letters; multi-byte fields use little-endian order."
+        "RREQ has eight bytes; RREP six. Node IDs are bytes from 0 to 255; multi-byte fields use little-endian order."
       ],
       "unit": "Decoded request or reply fields and exact encoded packet layout.",
       "boundary": "Decoding does not establish that a sender previously advertised the route.",

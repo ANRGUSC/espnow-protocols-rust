@@ -13,76 +13,76 @@ pub struct Link {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Trace<I = NodeId> {
+pub enum Trace {
     Broadcast {
         at_ms: u64,
-        from: I,
+        from: NodeId,
         bytes: Vec<u8>,
     },
     Unicast {
         at_ms: u64,
-        from: I,
-        to: I,
+        from: NodeId,
+        to: NodeId,
         bytes: Vec<u8>,
     },
     Report {
         at_ms: u64,
-        node: I,
+        node: NodeId,
         message: String,
     },
 }
 
-enum Input<I> {
+enum Input {
     Start,
-    Receive { from: I, bytes: Vec<u8> },
+    Receive { from: NodeId, bytes: Vec<u8> },
     Timer(TimerId),
     Local(Vec<u8>),
 }
 
-enum Output<I> {
-    Send { to: Option<I>, bytes: Vec<u8> },
+enum Output {
+    Send { to: Option<NodeId>, bytes: Vec<u8> },
     Timer { after_ms: u32, id: TimerId },
     Report(String),
 }
 
-struct Scheduled<I> {
+struct Scheduled {
     at_ms: u64,
     order: u64,
-    to: I,
-    input: Input<I>,
+    to: NodeId,
+    input: Input,
 }
 
-impl<I> Ord for Scheduled<I> {
+impl Ord for Scheduled {
     fn cmp(&self, other: &Self) -> Ordering {
         (other.at_ms, other.order).cmp(&(self.at_ms, self.order))
     }
 }
 
-impl<I> PartialOrd for Scheduled<I> {
+impl PartialOrd for Scheduled {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl<I> PartialEq for Scheduled<I> {
+impl PartialEq for Scheduled {
     fn eq(&self, other: &Self) -> bool {
         (self.at_ms, self.order) == (other.at_ms, other.order)
     }
 }
 
-impl<I> Eq for Scheduled<I> {}
+impl Eq for Scheduled {}
 
-pub struct Simulator<P, I = NodeId> {
-    nodes: BTreeMap<I, P>,
-    links: BTreeMap<I, BTreeMap<I, Link>>,
-    events: BinaryHeap<Scheduled<I>>,
-    trace: Vec<Trace<I>>,
+pub struct Simulator<P> {
+    nodes: BTreeMap<NodeId, P>,
+    links: BTreeMap<NodeId, BTreeMap<NodeId, Link>>,
+    events: BinaryHeap<Scheduled>,
+    trace: Vec<Trace>,
     now: u64,
     next_order: u64,
     random: u64,
 }
 
-impl<I: Copy + Ord, P: Protocol<I>> Simulator<P, I> {
+impl<P: Protocol> Simulator<P> {
     pub fn new(seed: u64) -> Self {
         Self {
             nodes: BTreeMap::new(),
@@ -95,17 +95,17 @@ impl<I: Copy + Ord, P: Protocol<I>> Simulator<P, I> {
         }
     }
 
-    pub fn add_node(&mut self, id: I, node: P) {
+    pub fn add_node(&mut self, id: NodeId, node: P) {
         assert!(!self.nodes.contains_key(&id), "node already registered");
         self.nodes.insert(id, node);
         self.enqueue(self.now, id, Input::Start);
     }
 
-    pub fn node(&self, id: I) -> Option<&P> {
+    pub fn node(&self, id: NodeId) -> Option<&P> {
         self.nodes.get(&id)
     }
 
-    pub fn set_link(&mut self, from: I, to: I, link: Option<Link>) {
+    pub fn set_link(&mut self, from: NodeId, to: NodeId, link: Option<Link>) {
         assert!(from != to, "self-links are unsupported");
         assert!(
             self.nodes.contains_key(&from) && self.nodes.contains_key(&to),
@@ -119,12 +119,12 @@ impl<I: Copy + Ord, P: Protocol<I>> Simulator<P, I> {
         }
     }
 
-    pub fn local_at(&mut self, at_ms: u64, to: I, bytes: Vec<u8>) {
+    pub fn local_at(&mut self, at_ms: u64, to: NodeId, bytes: Vec<u8>) {
         assert!(at_ms >= self.now && self.nodes.contains_key(&to));
         self.enqueue(at_ms, to, Input::Local(bytes));
     }
 
-    pub fn trace(&self) -> &[Trace<I>] {
+    pub fn trace(&self) -> &[Trace] {
         &self.trace
     }
 
@@ -142,7 +142,7 @@ impl<I: Copy + Ord, P: Protocol<I>> Simulator<P, I> {
         self.now = until_ms;
     }
 
-    fn enqueue(&mut self, at_ms: u64, to: I, input: Input<I>) {
+    fn enqueue(&mut self, at_ms: u64, to: NodeId, input: Input) {
         let order = self.next_order;
         self.next_order = order.checked_add(1).expect("event sequence exhausted");
         self.events.push(Scheduled {
@@ -153,7 +153,7 @@ impl<I: Copy + Ord, P: Protocol<I>> Simulator<P, I> {
         });
     }
 
-    fn deliver(&mut self, at: I, input: &Input<I>) {
+    fn deliver(&mut self, at: NodeId, input: &Input) {
         let event = match input {
             Input::Start => Event::Start,
             Input::Receive { from, bytes } => Event::Receive { from: *from, bytes },
@@ -195,7 +195,7 @@ impl<I: Copy + Ord, P: Protocol<I>> Simulator<P, I> {
         }
     }
 
-    fn send(&mut self, from: I, to: Option<I>, bytes: Vec<u8>) {
+    fn send(&mut self, from: NodeId, to: Option<NodeId>, bytes: Vec<u8>) {
         if (1..=MAX_PACKET_LEN).contains(&bytes.len()) {
             match to {
                 Some(to) => {
@@ -229,7 +229,7 @@ impl<I: Copy + Ord, P: Protocol<I>> Simulator<P, I> {
         });
     }
 
-    fn deliver_on_link(&mut self, from: I, to: I, link: Link, bytes: &[u8]) {
+    fn deliver_on_link(&mut self, from: NodeId, to: NodeId, link: Link, bytes: &[u8]) {
         if self.sample(1000) < u64::from(link.loss_per_mille) {
             return;
         }

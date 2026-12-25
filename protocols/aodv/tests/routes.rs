@@ -65,5 +65,7 @@ fn aodv_cache_suppresses_the_full_key_until_eviction() {
         assert_eq!(inject(0x0102, id, 0), 1);
     }
     assert_eq!(inject(0x0102, 0, 1), 1);
-    assert_eq!(inject(0x0102, 32, 25), 0);
+    assert_eq!(inject(0x0102, 32, 253), 1);
+    assert_eq!(inject(0x0102, 34, 254), 0);
+    assert_eq!(inject(0x0102, 33, 255), 0);
 }

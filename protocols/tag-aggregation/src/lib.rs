@@ -16,14 +16,16 @@ const FRAME_TAG: u8 = 0xd3;
 pub struct Aggregate {
     pub epoch: u32,
     pub sum: i32,
-    pub count: u8,
+    pub count: u16,
 }
 
 impl Aggregate {
     pub fn encode(self) -> [u8; 10] {
+        // The zero wire code denotes a full 256-node tree.
+        assert!((1..=256).contains(&self.count));
         let [e0, e1, e2, e3] = self.epoch.to_le_bytes();
         let [s0, s1, s2, s3] = self.sum.to_le_bytes();
-        [FRAME_TAG, e0, e1, e2, e3, s0, s1, s2, s3, self.count]
+        [FRAME_TAG, e0, e1, e2, e3, s0, s1, s2, s3, self.count as u8]
     }
 
     pub fn decode(bytes: &[u8]) -> Option<Self> {
@@ -33,14 +35,14 @@ impl Aggregate {
         Some(Self {
             epoch: u32::from_le_bytes([*e0, *e1, *e2, *e3]),
             sum: i32::from_le_bytes([*s0, *s1, *s2, *s3]),
-            count: *count,
+            count: if *count == 0 { 256 } else { u16::from(*count) },
         })
     }
 }
 
-pub const fn admissible(sample: i32, count: u8, required: u8) -> bool {
+pub const fn admissible(sample: i32, count: u16, required: u8) -> bool {
     required > 0
-        && count == required
+        && count == required as u16
         && sample >= (required as i32) * (i16::MIN as i32)
         && sample <= (required as i32) * (i16::MAX as i32)
 }
@@ -78,7 +80,7 @@ pub struct Collector {
     epoch: Option<u32>,
     status: Status,
     sum: i32,
-    count: u8,
+    count: u16,
 }
 
 impl Collector {
@@ -93,7 +95,7 @@ impl Collector {
                 return None;
             }
             total += u16::from(size);
-            if total > MAX_NODES as u16 {
+            if total + u16::from(parent.is_some()) > MAX_NODES as u16 {
                 return None;
             }
             sizes[child.index()] = size;
@@ -153,8 +155,7 @@ impl Collector {
         self.epoch = Some(epoch);
         self.sum = i32::from(sample);
         self.count = 1;
-        self.awaiting = (b'A'..=b'Z')
-            .map(NodeId::letter)
+        self.awaiting = NodeId::all()
             .filter(|id| self.children[id.index()] > 0)
             .collect();
         Plan {

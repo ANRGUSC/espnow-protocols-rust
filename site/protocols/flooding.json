@@ -248,7 +248,7 @@
         "A frame is 6–38 bytes with tag 2, one origin byte, a little-endian version and up to 32 value bytes. Version zero is valid when there is no watermark."
       ],
       "unit": "The optional accepted snapshot and identical returned frame.",
-      "boundary": "The legacy wrapper additionally requires an uppercase origin. The Rust wrapper performs state copy and callback emission. The origin field alone does not authenticate the publisher.",
+      "boundary": "The Rust wrapper performs state copy and callback emission. The origin field alone does not authenticate the publisher.",
       "witness": "An equal-version frame with different bytes leaves the first installed value untouched."
     },
     {
