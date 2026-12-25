@@ -64,7 +64,7 @@ theorem rust_permits_route_correct (node destination : U8) (old : Option RustRan
   | fail "Rust AODV route rule differs from the Lean specification"
 
 theorem rust_can_forward_correct (hops : U8) :
-    Generated.transition.can_forward hops = .ok (decide (hops.val < 25)) := by
+    Generated.transition.can_forward hops = .ok (decide (hops.val < 255)) := by
   simp [Generated.transition.can_forward, Generated.transition.MAX_HOPS]
 
 private theorem successful_result {m : Result α} {post : α → Prop} (success : WP.spec m post) :
@@ -74,7 +74,7 @@ private theorem successful_result {m : Result α} {post : α → Prop} (success 
   | vis effect cont => simp at success
   | div => simp at success
 
-private theorem byte_step (hops : U8) (room : hops.val < 25) :
+private theorem byte_step (hops : U8) (room : hops.val < 255) :
     ∃ next, hops + 1#u8 = Result.ok next ∧ next.val = hops.val + 1 := by
   have bound : hops.val + (1#u8 : U8).val ≤ U8.max := by scalar_tac
   simpa using successful_result (U8.add_spec (x := hops) (y := 1#u8) bound)
@@ -86,7 +86,7 @@ theorem rust_request_hops_correct (node origin destination hops : U8) :
   · simp [rustRequestHops, Generated.transition.request_hops, requestHops, Pure.pure, sameNode]
   · by_cases same : origin.val = destination.val
     · simp [rustRequestHops, Generated.transition.request_hops, requestHops, Pure.pure, same]
-    · by_cases room : hops.val < 25
+    · by_cases room : hops.val < 255
       · obtain ⟨next, increment, value⟩ := byte_step hops room
         simp [rustRequestHops, Generated.transition.request_hops, rust_can_forward_correct,
           requestHops, Pure.pure, sameNode, same, increment, value, room, Nat.not_le_of_lt room]
@@ -100,7 +100,7 @@ theorem rust_reply_hops_correct (node origin destination hops : U8) :
   · simp [rustReplyHops, Generated.transition.reply_hops, replyHops, Pure.pure, sameNode]
   · by_cases same : destination.val = origin.val
     · simp [rustReplyHops, Generated.transition.reply_hops, replyHops, Pure.pure, same]
-    · by_cases room : hops.val < 25
+    · by_cases room : hops.val < 255
       · obtain ⟨next, increment, value⟩ := byte_step hops room
         simp [rustReplyHops, Generated.transition.reply_hops, rust_can_forward_correct,
           replyHops, Pure.pure, sameNode, same, increment, value, room, Nat.not_le_of_lt room]

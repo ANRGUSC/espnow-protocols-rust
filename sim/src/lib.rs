@@ -74,7 +74,7 @@ impl Eq for Scheduled {}
 
 pub struct Simulator<P> {
     nodes: BTreeMap<NodeId, P>,
-    links: [[Option<Link>; NodeId::COUNT]; NodeId::COUNT],
+    links: BTreeMap<NodeId, BTreeMap<NodeId, Link>>,
     events: BinaryHeap<Scheduled>,
     trace: Vec<Trace>,
     now: u64,
@@ -86,7 +86,7 @@ impl<P: Protocol> Simulator<P> {
     pub fn new(seed: u64) -> Self {
         Self {
             nodes: BTreeMap::new(),
-            links: [[None; NodeId::COUNT]; NodeId::COUNT],
+            links: BTreeMap::new(),
             events: BinaryHeap::new(),
             trace: Vec::new(),
             now: 0,
@@ -113,8 +113,10 @@ impl<P: Protocol> Simulator<P> {
         );
         if let Some(link) = link {
             assert!(link.loss_per_mille <= 1000 && link.duplicate_per_mille <= 1000);
+            self.links.entry(from).or_default().insert(to, link);
+        } else if let Some(row) = self.links.get_mut(&from) {
+            row.remove(&to);
         }
-        self.links[from.index()][to.index()] = link;
     }
 
     pub fn local_at(&mut self, at_ms: u64, to: NodeId, bytes: Vec<u8>) {
@@ -196,10 +198,18 @@ impl<P: Protocol> Simulator<P> {
     fn send(&mut self, from: NodeId, to: Option<NodeId>, bytes: Vec<u8>) {
         if (1..=MAX_PACKET_LEN).contains(&bytes.len()) {
             match to {
-                Some(to) => self.deliver_on_link(from, to, &bytes),
+                Some(to) => {
+                    if let Some(&link) = self.links.get(&from).and_then(|row| row.get(&to)) {
+                        self.deliver_on_link(from, to, link, &bytes);
+                    }
+                }
                 None => {
-                    for byte in b'A'..=b'Z' {
-                        self.deliver_on_link(from, NodeId::letter(byte), &bytes);
+                    // Preserve deterministic destination order while scheduling events.
+                    if let Some(row) = self.links.get(&from) {
+                        let targets: Vec<_> = row.iter().map(|(&id, &link)| (id, link)).collect();
+                        for (id, link) in targets {
+                            self.deliver_on_link(from, id, link, &bytes);
+                        }
                     }
                 }
             }
@@ -219,10 +229,7 @@ impl<P: Protocol> Simulator<P> {
         });
     }
 
-    fn deliver_on_link(&mut self, from: NodeId, to: NodeId, bytes: &[u8]) {
-        let Some(link) = self.links[from.index()][to.index()] else {
-            return;
-        };
+    fn deliver_on_link(&mut self, from: NodeId, to: NodeId, link: Link, bytes: &[u8]) {
         if self.sample(1000) < u64::from(link.loss_per_mille) {
             return;
         }

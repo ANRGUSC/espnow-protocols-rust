@@ -4,10 +4,12 @@
 //! Replica identities, roster and group are stable for a run. Reboot
 //! recovery requires restoring the replica's own component.
 
-use protocol_api::{Action, Event, NodeId, Protocol};
+use protocol_api::{Action, Event, NodeId, Protocol, MAX_PACKET_LEN};
 
 pub const CAPACITY: usize = NodeId::COUNT;
 pub const WIRE_CAPACITY: usize = 4 + 4 * CAPACITY;
+const PAGE_TAG: u8 = 0xfc;
+const PAGE_WORDS: usize = (MAX_PACKET_LEN - 5) / 4;
 const WIRE_TAG: u8 = 0xfd;
 
 mod transition;
@@ -47,6 +49,31 @@ impl Summary {
         &self.words[..self.count]
     }
 
+    /// Emit transport-sized frames. Each page merges independently by max.
+    pub fn frames(&self, mut emit: impl FnMut(&[u8])) {
+        if 4 + self.count * 4 <= MAX_PACKET_LEN {
+            emit(self.encode(&mut [0; WIRE_CAPACITY]));
+            return;
+        }
+        let [lo, hi] = self.group.to_le_bytes();
+        let mut frame = [0; MAX_PACKET_LEN];
+        for (page, words) in self.components().chunks(PAGE_WORDS).enumerate() {
+            frame[..5].copy_from_slice(&[
+                PAGE_TAG,
+                lo,
+                hi,
+                self.count as u8,
+                (page * PAGE_WORDS) as u8,
+            ]);
+            for (slot, word) in frame[5..].chunks_exact_mut(4).zip(words) {
+                slot.copy_from_slice(&word.to_le_bytes());
+            }
+            emit(&frame[..5 + 4 * words.len()]);
+        }
+    }
+
+    /// Contiguous storage format. Count byte zero denotes 256 components.
+    /// For radio packets use frames() instead.
     pub fn encode<'a>(&self, buffer: &'a mut [u8; WIRE_CAPACITY]) -> &'a [u8] {
         let group = self.group.to_le_bytes();
         buffer[..4].copy_from_slice(&[WIRE_TAG, group[0], group[1], self.count as u8]);
@@ -57,15 +84,27 @@ impl Summary {
     }
 
     pub fn decode(bytes: &[u8]) -> Option<Self> {
-        if bytes.len() < 4 || bytes[0] != WIRE_TAG {
-            return None;
-        }
-        let count = usize::from(bytes[3]);
-        if count == 0 || count > CAPACITY || bytes.len() != 4 + 4 * count {
-            return None;
-        }
+        let count = match *bytes.get(3)? {
+            0 => CAPACITY,
+            n => usize::from(n),
+        };
+        let (start, data) = match bytes[0] {
+            WIRE_TAG if bytes.len() == 4 + 4 * count => (0, &bytes[4..]),
+            PAGE_TAG if 4 + 4 * count > MAX_PACKET_LEN => {
+                let start = usize::from(*bytes.get(4)?);
+                if start >= count
+                    || start % PAGE_WORDS != 0
+                    || bytes.len() != 5 + 4 * PAGE_WORDS.min(count - start)
+                {
+                    return None;
+                }
+                (start, &bytes[5..])
+            }
+            _ => return None,
+        };
+        // Zero is the identity for max, including for the local component.
         let mut words = [0; CAPACITY];
-        for (word, slot) in words.iter_mut().zip(bytes[4..].chunks_exact(4)) {
+        for (word, slot) in words[start..].iter_mut().zip(data.chunks_exact(4)) {
             *word = u32::from_le_bytes([slot[0], slot[1], slot[2], slot[3]]);
         }
         Some(Self {
@@ -199,6 +238,14 @@ pub struct Demo {
 }
 
 impl Demo {
+    pub fn from_counter(core: Counter) -> Self {
+        Self {
+            core,
+            wake: None,
+            now: 0,
+        }
+    }
+
     pub fn for_demo(id: NodeId) -> Self {
         let nodes = [NodeId::A, NodeId::letter(b'B')];
         let solo = [id];
@@ -208,11 +255,7 @@ impl Demo {
             &solo[..]
         };
         let core = Counter::new(id, roster, 42, 1_000, &[0, 0][..roster.len()]).unwrap();
-        Self {
-            core,
-            wake: None,
-            now: 0,
-        }
+        Self::from_counter(core)
     }
 
     fn schedule(&mut self, plan: TimerPlan, emit: &mut dyn FnMut(Action<'_>)) {
@@ -247,7 +290,7 @@ impl Protocol for Demo {
                 if let Some(plan) = self.core.start(now) {
                     self.schedule(plan, emit);
                 }
-                let amount = u32::from(self.core.roster[self.core.index].byte() - b'A') + 1;
+                let amount = self.core.roster[self.core.index].index() as u32 + 1;
                 self.core.increment(amount);
             }
             Event::Receive { from, bytes } => {
@@ -263,7 +306,7 @@ impl Protocol for Demo {
             Event::Timer(0) => {
                 if let Some(wake) = self.wake.take() {
                     if let Some((summary, plan)) = self.core.timer(now, wake.token) {
-                        emit(Action::Broadcast(summary.encode(&mut [0; WIRE_CAPACITY])));
+                        summary.frames(|bytes| emit(Action::Broadcast(bytes)));
                         self.schedule(plan, emit);
                     }
                 }

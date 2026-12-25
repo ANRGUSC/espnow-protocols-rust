@@ -1,6 +1,6 @@
 const RREQ: u8 = 1;
 const RREP: u8 = 2;
-const MAX_HOPS: u8 = 25;
+const MAX_HOPS: u8 = 255;
 pub const SEEN_CAPACITY: usize = 32;
 
 #[derive(Clone, Copy)]
@@ -31,21 +31,12 @@ pub struct Rank {
     pub hops: u8,
 }
 
-// Keep range checks in the extracted scalar transition.
-#[allow(clippy::manual_range_contains)]
-fn valid_id(id: u8) -> bool {
-    id >= b'A' && id <= b'Z'
-}
-
 pub fn decode_request(bytes: &[u8]) -> Option<Request> {
     if bytes.len() != 8 || bytes[0] != RREQ {
         return None;
     }
     let origin = bytes[1];
     let dest = bytes[2];
-    if !valid_id(origin) || !valid_id(dest) {
-        return None;
-    }
     Some(Request {
         key: RequestKey {
             origin,
@@ -78,9 +69,6 @@ pub fn decode_reply(bytes: &[u8]) -> Option<Reply> {
     }
     let dest = bytes[1];
     let origin = bytes[4];
-    if !valid_id(dest) || !valid_id(origin) {
-        return None;
-    }
     Some(Reply {
         dest,
         seq: u16::from_le_bytes([bytes[2], bytes[3]]),

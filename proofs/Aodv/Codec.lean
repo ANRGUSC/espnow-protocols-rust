@@ -62,10 +62,8 @@ private theorem highByte_val (n : U16) : (highByte n).val = n.val / 256 := by
 attribute [local simp] Generated.transition.RREQ Generated.transition.RREP
 attribute [local simp] Slice.index_usize UScalar.eq_equiv UScalar.lt_equiv UScalar.le_equiv
 
-private theorem validId (node : U8) :
-    Generated.transition.valid_id node = .ok (decide (Wire.validNode node.val)) := by
-  by_cases low : 65 ≤ node.val <;> by_cases high : node.val ≤ 90 <;>
-    simp [Generated.transition.valid_id, Wire.validNode, low, high]
+private theorem validId (node : U8) : Wire.validNode node.val := by
+  exact node.bv.isLt
 
 theorem rust_decode_request_correct (bytes : Slice U8) :
     rustDecodeRequest bytes = .ok (Wire.decodeRequest (bytesOf bytes)) := by
@@ -74,9 +72,8 @@ theorem rust_decode_request_correct (bytes : Slice U8) :
   rcases raw with _ | ⟨tag, _ | ⟨origin, _ | ⟨dest, _ | ⟨seqLow, _ | ⟨seqHigh,
     _ | ⟨idLow, _ | ⟨idHigh, _ | ⟨hops, _ | ⟨extra, rest⟩⟩⟩⟩⟩⟩⟩⟩⟩
   all_goals simp [Generated.transition.decode_request, h, bind_ok, Pure.pure, Wire.decodeRequest]
-  by_cases tagOK : tag.val = 1 <;> by_cases originValid : Wire.validNode origin.val <;>
-    by_cases destValid : Wire.validNode dest.val <;>
-    simp [tagOK, validId, originValid, destValid, requestOf, rustFromLE, lift, Pure.pure]
+  by_cases tagOK : tag.val = 1 <;>
+    simp [tagOK, validId, requestOf, rustFromLE, lift, Pure.pure]
 
 theorem rust_decode_reply_correct (bytes : Slice U8) :
     rustDecodeReply bytes = .ok (Wire.decodeReply (bytesOf bytes)) := by
@@ -85,9 +82,8 @@ theorem rust_decode_reply_correct (bytes : Slice U8) :
   rcases raw with _ | ⟨tag, _ | ⟨dest, _ | ⟨seqLow, _ | ⟨seqHigh,
     _ | ⟨origin, _ | ⟨hops, _ | ⟨extra, rest⟩⟩⟩⟩⟩⟩⟩
   all_goals simp [Generated.transition.decode_reply, h, bind_ok, Pure.pure, Wire.decodeReply]
-  by_cases tagOK : tag.val = 2 <;> by_cases destValid : Wire.validNode dest.val <;>
-    by_cases originValid : Wire.validNode origin.val <;>
-    simp [tagOK, validId, destValid, originValid, replyOf, rustFromLE, lift, Pure.pure]
+  by_cases tagOK : tag.val = 2 <;>
+    simp [tagOK, validId, replyOf, rustFromLE, lift, Pure.pure]
 
 private def encodedBytes {n : Usize} (bytes : Aeneas.Std.Array U8 n) : List Nat :=
   bytes.val.map (fun byte : U8 => byte.val)

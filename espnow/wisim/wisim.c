@@ -233,7 +233,8 @@ int wisim_begin(const wisim_config_t *cfg)
 
     s_q = xQueueCreate(16, sizeof(ev_t));
     if (!s_q) return -1;
-    if (xTaskCreate(dispatcher_task, "wisim_disp", 4096, NULL, 5, NULL) != pdPASS) {
+    /* Rust demos use fixed peer arrays. Allow for construction and callback temporaries. */
+    if (xTaskCreate(dispatcher_task, "wisim_disp", 65536, NULL, 5, NULL) != pdPASS) {
         vQueueDelete(s_q);
         s_q = NULL;
         return -1;

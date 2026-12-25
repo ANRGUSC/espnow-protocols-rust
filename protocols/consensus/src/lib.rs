@@ -37,7 +37,7 @@ impl Protocol for Consensus {
         match event {
             Event::Start => {
                 emit(Action::SetTimer {
-                    after_ms: 1000 + self.id.index() as u32 * 200,
+                    after_ms: 1000 + (self.id.index() as u32 * 200) % 8000,
                     id: PROPOSE,
                 });
                 emit(Action::SetTimer {

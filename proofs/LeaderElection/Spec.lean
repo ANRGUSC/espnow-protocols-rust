@@ -8,11 +8,11 @@ structure Candidate where
   deriving DecidableEq, Repr
 
 def Valid (candidate : Candidate) : Prop :=
-  65 ≤ candidate.origin ∧ candidate.origin ≤ 90 ∧
+  candidate.origin < 256 ∧
     1 ≤ candidate.priority ∧ candidate.priority ≤ 100
 
 instance (candidate : Candidate) : Decidable (Valid candidate) :=
-  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _))
+  inferInstanceAs (Decidable (_ ∧ _ ∧ _))
 
 def encode (candidate : Candidate) : List Nat :=
   [1, candidate.origin, candidate.priority]

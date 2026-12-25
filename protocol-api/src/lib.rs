@@ -5,15 +5,24 @@ use core::fmt;
 /// Portable packet size supported by the simulator and the C radio adapter.
 pub const MAX_PACKET_LEN: usize = 240;
 
-/// Node identifiers are the ASCII letters A through Z used in the board table.
+/// Node identifiers are literal wire bytes. The board demo uses ASCII A through Z.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct NodeId(u8);
 
 impl NodeId {
-    pub const COUNT: usize = 26;
+    pub const COUNT: usize = 256;
     pub const A: Self = Self::letter(b'A');
 
+    pub const fn new(byte: u8) -> Self {
+        Self(byte)
+    }
+
+    /// Compatibility constructor. All byte values are now valid.
     pub const fn from_byte(byte: u8) -> Option<Self> {
+        Some(Self(byte))
+    }
+
+    pub const fn from_letter(byte: u8) -> Option<Self> {
         if byte.is_ascii_uppercase() {
             Some(Self(byte))
         } else {
@@ -30,46 +39,58 @@ impl NodeId {
         self.0
     }
 
+    pub const fn from_index(index: usize) -> Self {
+        assert!(index < Self::COUNT);
+        Self(b'A'.wrapping_add(index as u8))
+    }
+
+    pub fn all() -> impl Iterator<Item = Self> {
+        (0..=u8::MAX).map(Self)
+    }
+
+    /// Dense table offset preserving the original A = 0, ..., Z = 25.
     pub const fn index(self) -> usize {
-        (self.0 - b'A') as usize
+        self.0.wrapping_sub(b'A') as usize
     }
 }
 
 impl fmt::Display for NodeId {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&char::from(self.0), out)
+        if self.0.is_ascii_uppercase() {
+            fmt::Display::fmt(&char::from(self.0), out)
+        } else {
+            write!(out, "{}", self.0)
+        }
     }
 }
 
 /// A fixed-size set for the node-ID space.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct NodeSet(u32);
+pub struct NodeSet([u64; 4]);
 
 impl NodeSet {
     pub const fn is_empty(self) -> bool {
-        self.0 == 0
+        self.0[0] | self.0[1] | self.0[2] | self.0[3] == 0
     }
 
     pub const fn contains(self, node: NodeId) -> bool {
-        self.0 & (1 << node.index()) != 0
+        self.0[node.index() / 64] & (1 << (node.index() % 64)) != 0
     }
 
     pub fn insert(&mut self, node: NodeId) -> bool {
         let was_present = self.contains(node);
-        self.0 |= 1 << node.index();
+        self.0[node.index() / 64] |= 1 << (node.index() % 64);
         !was_present
     }
 
     pub fn remove(&mut self, node: NodeId) -> bool {
         let was_present = self.contains(node);
-        self.0 &= !(1 << node.index());
+        self.0[node.index() / 64] &= !(1 << (node.index() % 64));
         was_present
     }
 
     pub fn iter(self) -> impl Iterator<Item = NodeId> {
-        (b'A'..=b'Z')
-            .map(NodeId::letter)
-            .filter(move |id| self.contains(*id))
+        NodeId::all().filter(move |id| self.contains(*id))
     }
 }
 

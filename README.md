@@ -80,6 +80,49 @@ The [cross-language cohort](docs/cohort/conformance.md) adds `coap-confirmable`,
 
 The simulator records one broadcast request per protocol action. Each such request can produce zero or more packet deliveries. The versioned flood has one version stream shared across publishers. A valid newer version replaces the stored value, and equal or older versions are ignored. The simulator and firmware use the same decoder and Rust transition.
 
+### Up to 256 logical nodes in every Rust protocol
+
+Create a node with `NodeId::new(byte)` for any byte from 0 through 255.
+The byte is the wire identity, so `NodeId::new(65)` and `NodeId::A` are the
+same node. Neither 0 nor 255 is reserved. Broadcast uses a separate action.
+`NodeId::from_byte` now accepts every byte. Use `from_letter` to validate
+an ASCII board label. Table indices preserve A = 0 through Z = 25. Use
+`from_index` for the inverse and `NodeId::all()` for wire order.
+
+```rust
+use espnow_sim::{Link, Simulator};
+use flooding::Flood;
+use protocol_api::NodeId;
+
+let mut sim = Simulator::new(7);
+for id in NodeId::all() {
+    sim.add_node(id, Flood::new(id));
+}
+for byte in 0..255 {
+    sim.set_link(NodeId::new(byte), NodeId::new(byte + 1), Some(Link::default()));
+}
+// The demo publisher A (65) reaches the end of the line.
+sim.run_until(1500);
+assert_eq!(sim.node(NodeId::new(255)).unwrap().current().unwrap().0, 1);
+```
+
+The identity space is independent of protocol roles, topology and radio
+capacity. The ESP-IDF example still uses the installed A–Z board table.
+Existing examples keep their demo participants. For larger experiments:
+
+- Use `two_phase_commit::GroupCommit` with an explicit coordinator and
+  participant set. The Lean model covers the original C/P/Q/R transition.
+- Use `Summary::frames` for G-counter transport. Up to 59 words fit in
+  a single frame. Larger groups use independent max-merge pages with tag
+  0xfc, little-endian group, count, starting index and up to 58 words.
+  Contiguous `encode` is for storage. In both formats count zero means 256.
+  The page transport is outside the Lean merge-word proof.
+- TAG uses a 16-bit local total and encodes 256 as zero in the count byte.
+  AODV allows 255 hops. Per-node resource bounds such as the snapshot
+  demo's eight channels remain independent of network size.
+- Run `cargo test -p espnow-sim --test full_domain --test flood_bytes`
+  for all 22 demo startup runs and targeted full-network checks.
+
 ## Build and flash an ESP32-C3
 
 1. Activate an ESP-IDF 5.x toolchain and install the Rust target with `rustup target add riscv32imc-unknown-none-elf`.

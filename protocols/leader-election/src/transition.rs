@@ -14,7 +14,7 @@ pub fn decode(bytes: &[u8]) -> Option<Candidate> {
     }
     let origin = bytes[1];
     let priority = bytes[2];
-    if origin < b'A' || origin > b'Z' || priority < 1 || priority > 100 {
+    if priority < 1 || priority > 100 {
         return None;
     }
     Some(Candidate { origin, priority })

@@ -82,3 +82,6 @@ impl Protocol for TwoPhaseCommit {
         }
     }
 }
+
+mod group;
+pub use group::GroupCommit;

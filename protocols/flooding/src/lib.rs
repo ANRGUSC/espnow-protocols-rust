@@ -79,7 +79,7 @@ impl Flood {
         emit(Action::Report(format_args!(
             "accepted version {} from {}",
             snapshot.version,
-            char::from(snapshot.origin)
+            NodeId::new(snapshot.origin)
         )));
     }
 

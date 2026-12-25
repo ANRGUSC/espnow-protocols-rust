@@ -25,7 +25,7 @@ fn leader_uses_highest_origin_on_equal_priority() {
     assert_eq!(election.leader(), (b, 10));
     assert_eq!(forwards, 1);
 
-    for bytes in [[1, b'B', 100], [1, b'D', 0], [1, b'D', 101], [1, b'!', 100]] {
+    for bytes in [[1, b'B', 100], [1, b'D', 0], [1, b'D', 101], [2, b'!', 100]] {
         election.on_event(
             Event::Receive {
                 from: relay,

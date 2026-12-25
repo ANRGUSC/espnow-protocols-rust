@@ -9,7 +9,7 @@ structure Snapshot where
   deriving DecidableEq, Repr
 
 def Snapshot.Valid (snapshot : Snapshot) : Prop :=
-  65 ≤ snapshot.origin.toNat ∧ snapshot.origin.toNat ≤ 90 ∧ snapshot.value.length ≤ 32
+  snapshot.value.length ≤ 32
 
 instance (snapshot : Snapshot) : Decidable snapshot.Valid := by
   unfold Snapshot.Valid

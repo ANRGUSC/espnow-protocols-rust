@@ -113,7 +113,18 @@ pub fn emit_protocol(output: Output<'_>, emit: &mut dyn FnMut(Action<'_>)) {
     }
 }
 
-#[derive(Default)]
+impl Default for Ledger {
+    fn default() -> Self {
+        Self {
+            injected: 0,
+            sent: 0,
+            delivered: 0,
+            dropped: 0,
+            duplicates: 0,
+            incoming: [Mark::default(); NodeId::COUNT],
+        }
+    }
+}
 pub struct Ledger {
     pub injected: u32,
     pub sent: u32,

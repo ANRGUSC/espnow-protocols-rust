@@ -7,13 +7,13 @@ structure Ballot where
   yes : Bool
   deriving DecidableEq, Repr
 
-def Valid (ballot : Ballot) : Prop := 65 ≤ ballot.origin ∧ ballot.origin ≤ 90
+def Valid (ballot : Ballot) : Prop := ballot.origin < 256
 
 def encode (ballot : Ballot) : List Nat := [1, ballot.origin, ballot.yes.toNat]
 
 def decode : List Nat → Option Ballot
   | [tag, origin, value] =>
-    if tag = 1 ∧ 65 ≤ origin ∧ origin ≤ 90 ∧ value ≤ 1 then
+    if tag = 1 ∧ origin < 256 ∧ value ≤ 1 then
       some ⟨origin, decide (value = 1)⟩
     else none
   | _ => none
@@ -32,9 +32,9 @@ theorem decode_exact {bytes : List Nat} {ballot : Ballot} :
   · intro decoded
     rcases bytes with _ | ⟨tag, _ | ⟨origin, _ | ⟨value, _ | ⟨extra, tail⟩⟩⟩⟩
     all_goals simp [decode] at decoded
-    obtain ⟨⟨rfl, low, high, bit⟩, rfl⟩ := decoded
+    obtain ⟨⟨rfl, high, bit⟩, rfl⟩ := decoded
     have recognized : value = 0 ∨ value = 1 := by omega
-    rcases recognized with rfl | rfl <;> simp [encode, Valid, low, high, Bool.toNat]
+    rcases recognized with rfl | rfl <;> simp [encode, Valid, high, Bool.toNat]
   · rintro ⟨rfl, valid⟩
     exact decode_encode _ valid
 
